@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClaimMesh · Check before you share</title>
+  <link rel="stylesheet" href="film.css">
+  <script src="gsap.min.js"></script>
+</head>
+<body>
+<main id="film" data-composition-id="claimmesh" data-start="0" data-duration="21" data-width="1920" data-height="1080">
+  <div class="paper-light" aria-hidden="true"></div>
+
+  <section id="hook" class="clip shot" data-start="0" data-duration="3.2666667" data-track-index="1">
+    <div class="hook-copy">
+      <h1>Would you<br>share this?</h1>
+    </div>
+    <div class="dossier" aria-hidden="true"><div></div></div>
+    <article class="social-post">
+      <div class="post-header">
+        <div class="orbit-icon" aria-hidden="true"><i></i></div>
+        <div><h2>Orbit Notes</h2><div class="utility">EXAMPLE POST</div></div>
+      </div>
+      <p>The first crewed Moon landing happened in 1969.</p>
+      <p>Venus is the <mark>third</mark> planet from the Sun.</p>
+    </article>
+  </section>
+
+  <section id="demo" class="clip shot" data-start="3.2666667" data-duration="5.4666666" data-track-index="1">
+    <div class="demo-title">
+      <div><div class="utility">PRODUCT DEMO</div><h2>Check the post.</h2></div>
+      <p>Paste text or a public post link.</p>
+    </div>
+    <div class="workbench">
+      <img src="assets/ui/empty.png" alt="The ClaimMesh checker, ready for post text">
+      <img class="filled" src="assets/ui/filled.png" alt="A sample post entered in the ClaimMesh checker">
+      <img class="checking" src="assets/ui/checking.png" alt="ClaimMesh gathering sources and reviewing the evidence">
+      <div class="loading-progress" aria-hidden="true"><div></div></div>
+      <div class="tap" aria-hidden="true"></div>
+      <svg class="pointer" aria-hidden="true" viewBox="0 0 34 44"><path d="m4 4 23 23-11-1-2 12Z" fill="#1a1a1a" stroke="#fffdf8" stroke-width="3" stroke-linejoin="round"/></svg>
+    </div>
+  </section>
+
+  <section id="evidence" class="clip shot" data-start="8.7333333" data-duration="8.2" data-track-index="1">
+    <div class="evidence-copy">
+      <div class="utility">PRODUCT DEMO</div>
+      <h2>Read the<br>evidence.</h2>
+      <p>Follow the sources behind each verdict.</p>
+      <aside class="field-note"><span class="utility">FROM NASA SCIENCE</span><p>Venus is the <strong>second</strong><br>planet from the Sun.</p></aside>
+    </div>
+    <div class="result" data-hold="true">
+      <img src="assets/ui/verdict.png" alt="Verdict pane showing Verified for the 1969 Moon landing and False for Venus as the third planet, each with a NASA source">
+      <div class="source-line source-a" aria-hidden="true"></div>
+      <div class="source-line source-b" aria-hidden="true"></div>
+    </div>
+  </section>
+
+  <section id="end" class="clip shot" data-start="16.9333333" data-duration="4.0666667" data-track-index="1">
+    <div class="end-stack" aria-hidden="true"><div></div><div></div><div></div></div>
+    <div class="end-copy">
+      <div class="end-mark" aria-hidden="true"></div>
+      <h2>ClaimMesh</h2>
+      <p>Check before you share.</p>
+    </div>
+    <small class="music-credit">Music by Sascha Ende · ende.app · CC BY 4.0</small>
+  </section>
+
+  <header class="masthead">
+    <img src="assets/mark.svg" alt=""><span>CLAIMMESH</span>
+  </header>
+
+  <audio id="score" class="clip" data-start="0" data-duration="21" data-track-index="10" data-volume="0.46" data-fade-in="0.2" data-fade-out="1.3" src="assets/music/score.mp3"></audio>
+  <audio id="paper" class="clip" data-start="3.2666667" data-duration="0.3" data-track-index="11" data-volume="0.24" src="assets/sfx/paper.ogg"></audio>
+  <audio id="click" class="clip" data-start="6.5333333" data-duration="0.059" data-track-index="12" data-volume="0.32" src="assets/sfx/click.ogg"></audio>
+  <audio id="stamp" class="clip" data-start="8.7333333" data-duration="0.177" data-track-index="13" data-volume="0.29" src="assets/sfx/verdict.ogg"></audio>
+</main>
+<script src="film.js"></script>
+</body>
+</html>

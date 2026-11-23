@@ -1,0 +1,10 @@
+.venv/
+.env
+.env.*
+!.env.example
+__pycache__/
+.pytest_cache/
+.deepeval/
+.chroma/
+node_modules/
+web/dist/

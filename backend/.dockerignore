@@ -1,0 +1,8 @@
+.env
+.env.*
+.venv
+.chroma
+**/__pycache__
+.pytest_cache
+.deepeval
+tests
