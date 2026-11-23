@@ -137,3 +137,8 @@ This file is a running log, not a static spec. Codex should update it as work ha
 - Docker Desktop's Linux engine built `claimmesh-backend:local-check` successfully (exit 0, linux/amd64, image ID prefix `4a6cb83ec239`). Docker reported 1.11 GB disk usage (1,109,754,258 bytes in image inspection) and 230 MB content size. The build finished without errors. Pip warned about installing as root during the build. A non-root container started successfully and returned HTTP 200 from `/openapi.json`, which exposed `POST /check`.
 - GitHub Actions is blocked. This workspace has no Git checkout, branch, or configured remote. Asked for the repository URL or checkout path. No push, PR, or GitHub run ID is available.
 - Marked Phase 1 complete in `tasks.md`. Extractor, Verifier, and loop-termination were already checked. Updated the end-to-end item to record the verified DDGS-primary result of 10/10 with zero new Tavily requests.
+
+### 2026-11-23 — First GitHub push and hosted CI
+
+- Initialized Git and pushed `main` to `vrbeirer/ClaimMesh`. The ignored local environment file and caches were excluded.
+- GitHub Actions completed successfully on the initial commit `751a27a`. The hosted `pytest` job installed the backend requirements and passed `python -m pytest -q`, which includes the two-retry loop-termination regression test. [Backend tests run 45221254321](https://github.com/vrbeirer/ClaimMesh/actions/runs/45221254321)
