@@ -3,7 +3,7 @@
 Scaled to what this project actually is (a portfolio-grade multi-agent Chrome extension, not a bank), but still worth getting right.
 
 ## Secrets
-- `GROQ_API_KEY`, `GEMINI_API_KEY`, `TAVILY_API_KEY` live only in `.env`, which is gitignored. `.env.example` has placeholder values, never real ones.
+- `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` live only in `.env`, which is gitignored. `.env.example` has placeholder values, never real ones.
 - Never log API keys, even at debug level.
 - When deploying to Render/Railway, set these as platform environment variables, not baked into the Docker image or committed anywhere.
 

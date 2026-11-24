@@ -27,13 +27,13 @@ This document fixes the tech stack and the shape of the system. Do not substitut
         |              v
         |        [ChromaDB cache] --miss--> [ddgs] --no evidence--> [Tavily cache or REST API]
         v
-  [Groq primary LLM] / [Gemini backup LLM] — assignable per agent node
+  [Groq primary LLM] -> [Gemini backup LLM] -> [OpenRouter free backup LLM]
 ```
 
 ## Tech stack (fixed)
 - **Orchestration**: LangGraph. Build the pipeline as a real stateful graph with conditional edges — not a hardcoded Python if/else chain pretending to be a graph.
 - **Agent structure**: each agent (Extractor, Research, Verifier, Critic) is its own LangGraph node with its own system prompt and its own Pydantic output schema. Don't merge agents into one mega-prompt.
-- **LLM access**: Groq as primary, Gemini as backup/fallback on rate-limit or failure. Model assignment is per-agent (e.g., a cheaper/faster model for Extractor, a stronger model for Verifier/Critic) — make this configurable via environment variables, not hardcoded.
+- **LLM access**: Groq first and Gemini second, with per-agent model settings. If both fail, an optional `OPENROUTER_API_KEY` enables the final fallback. That fallback requests the fixed zero-price `inclusionai/ling-3.2-flash:free` model with structured output.
 - **Structured output / guardrails**: Pydantic + Instructor on every agent's output. No agent should return free text that gets parsed with regex or string matching.
 - **Search**: Reuse DDGS evidence from ChromaDB first. On a miss, query DDGS in automatic engine mode, try alternate wording, then try the DuckDuckGo engine. If DDGS yields no usable evidence, check cached Tavily results and its REST API. Limit Tavily basic search to 1,000 requests per UTC calendar month and its evidence to 12,000 lifetime tokens, including cached evidence. Use free provider accounts.
 - **Backend**: Python, FastAPI. One service exposing an endpoint that accepts post text/URL and returns the pipeline's verdict as JSON.
