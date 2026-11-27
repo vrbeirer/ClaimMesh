@@ -2,7 +2,7 @@
 
 ![A ClaimMesh demo checking two claims in one post and showing the cited evidence](docs/claimmesh-demo.gif)
 
-**Check a post claim by claim.** ClaimMesh gives each factual statement its own verdict and sources, so a single LinkedIn or X post can contain something verified, something false, and something the evidence can’t settle.
+**ClaimMesh is a multi-agent AI system for fact-checking LinkedIn and X posts.** The Extractor splits a post into claims, the Researcher gathers evidence, and the Verifier drafts a verdict. The Critic can send a claim back for more evidence before ClaimMesh returns a verdict, confidence score, and sources for each claim.
 
 [**Try the live checker**](https://getclaimmesh.vercel.app) · [**Download the Chrome beta**](https://getclaimmesh.vercel.app/claimmesh-beta.zip)
 
