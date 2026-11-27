@@ -1,55 +1,64 @@
 # ClaimMesh
 
-![ClaimMesh demo showing a post check and the evidence behind its verdicts](docs/claimmesh-demo.gif)
+![A ClaimMesh demo checking two claims in one post and showing the cited evidence](docs/claimmesh-demo.gif)
 
-**Check the claims in a post before you share it.** ClaimMesh breaks LinkedIn and X posts into checkable assertions and returns a verdict, confidence score, and source links for each one.
+**Check a post claim by claim.** ClaimMesh gives each factual statement its own verdict and sources, so a single LinkedIn or X post can contain something verified, something false, and something the evidence can’t settle.
 
-[Open the live checker](https://getclaimmesh.vercel.app) · [Download ClaimMesh Beta for Chrome](https://getclaimmesh.vercel.app/claimmesh-beta.zip)
+[**Try the live checker**](https://getclaimmesh.vercel.app) · [**Download the Chrome beta**](https://getclaimmesh.vercel.app/claimmesh-beta.zip)
 
-Paste post text or a public post link into the web checker. In Chrome, load the beta from the ZIP, sign in with Google or verified email, and select **Check with ClaimMesh** on a post. The website includes a four-step installation guide.
+## One post. Two verdicts.
 
-## How a check works
+The post in the demo reads “The first crewed Moon landing happened in 1969. Venus is the third planet from the Sun.”
 
-The React web app and Chrome extension call a FastAPI service. The extension sends its Supabase session with each check. The backend verifies the session and applies an hourly account limit.
+| Claim | Verdict | What the source establishes |
+| --- | --- | --- |
+| The first crewed Moon landing happened in 1969 | **Verified** | Apollo 11 landed in July 1969. [NASA mission record](https://www.nasa.gov/wp-content/uploads/static/history/alsj/a11/a11ov.html) |
+| Venus is the third planet from the Sun | **False** | NASA identifies Venus as the **second** planet. [NASA Venus facts](https://science.nasa.gov/venus/venus-facts/) |
+
+## Inside the four-agent check
+
+Each agent hands a different piece of work to the next. LangGraph runs the review loop for each claim, so the evidence for Apollo 11 can’t settle the claim about Venus.
 
 ```mermaid
 flowchart LR
-    Web["React web checker"] --> API["FastAPI"]
-    Chrome["Chrome extension"] --> API
-    Chrome --> Auth["Supabase Auth"]
-    API -->|"Verify extension session"| Auth
-    API --> Extract["Extract checkable claims"]
-    Extract --> Research["Research one claim"]
-    Research <-->|"Find or cache evidence"| Cache["ChromaDB"]
-    Research -->|"Search on cache miss"| Search["DuckDuckGo / Tavily"]
-    Research --> Verify["Verify against evidence"]
-    Verify --> Critique["Review support and confidence"]
-    Critique -->|"Evidence gap, up to two retries"| Research
-    Critique -->|"Finalize"| Result["Verdict, confidence, and sources"]
-    Result -->|"Next claim, if any"| Research
+    Extract["Extractor<br/>Split the post"] --> Research["Researcher<br/>Find evidence"]
+    Research --> Verify["Verifier<br/>Draft a verdict"]
+    Verify --> Critic["Critic<br/>Review support"]
+    Critic -. "Ask for more evidence" .-> Research
+    Critic -->|"Approved"| Card(["Cited verdict"])
+    Critic -->|"Retry cap"| Unknown(["Unverified"])
+    classDef agent fill:#f6ecda,stroke:#9a6934,color:#251c12,stroke-width:1.5px
+    classDef result fill:#e5eee5,stroke:#4a7154,color:#17291f,stroke-width:1.5px
+    classDef uncertain fill:#f6e7dd,stroke:#ad6248,color:#352218,stroke-width:1.5px
+    class Extract,Research,Verify,Critic agent
+    class Card result
+    class Unknown uncertain
 ```
 
-1. **Extractor** turns the post into up to 12 factual claims. Predictions and opinions can leave the checker with no claims to verify.
-2. **Researcher** looks for cached evidence, then searches with DuckDuckGo and falls back to Tavily. On a retry, it uses the critic’s feedback to target what was missing.
-3. **Verifier** assesses the exact claim against the collected excerpts. It keeps citations that match URLs in that evidence.
-4. **Critic** reviews whether the evidence justifies the verdict and its confidence. It can send the claim back for up to two retries. If evidence is still insufficient, ClaimMesh returns **Unverified**.
+- **Extractor** separates “when did the first crewed landing happen?” from “where is Venus in the planet order?” Each becomes an independent claim. Posts with only opinions can return an empty result. [Extractor code](backend/app/graph/nodes/extractor.py)
+- **Researcher** checks the evidence cache, then uses DuckDuckGo and falls back to Tavily. A retry can reuse earlier excerpts and search for the specific detail the critic found missing. [Researcher code](backend/app/graph/nodes/research.py)
+- **Verifier** drafts a verdict using the excerpts it received. The backend checks that the model’s citations match URLs in those excerpts. A reliable source that places Venus second is enough to reject “third.” [Verifier code](backend/app/graph/nodes/verifier.py)
+- **Critic** asks whether the cited material actually earns the verdict and its confidence. If a source only establishes that Venus is closer to the Sun than Earth, its exact position still needs evidence. The critic can request up to two retries. Claims that reach the cap are returned as **Unverified**. [Critic code](backend/app/graph/nodes/critic.py) · [Review loop](backend/app/graph/graph.py)
 
-LangGraph coordinates the agents. Structured Pydantic responses keep a claim, its evidence, and its verdict distinct. The model router uses Groq first, with Gemini, OpenRouter, and NVIDIA fallbacks when configured.
+## What ClaimMesh remembers
 
-## Where data lives
-
-| Store | What ClaimMesh uses it for |
+| When this happens | What gets used |
 | --- | --- |
-| **Supabase Auth** | Google and email accounts, email verification, and sessions. FastAPI checks the signed-in user before accepting an extension check. |
-| **ChromaDB** | Evidence reuse. It looks up exact queries by hash and can reuse closely matching evidence through vector search. |
-| **SQLite** | Tavily search and evidence budgets in `usage.sqlite3`, plus per-account extension check counts in `beta-usage.sqlite3`. |
-| **FastAPI memory** | Joins concurrent requests for the same cleaned text and keeps recent verdicts or partial results for five minutes. |
+| A similar claim comes in | **ChromaDB** looks for an exact match first, then can reuse evidence from a close vector match. It stores search inputs, source excerpts, and their provider. |
+| Two people submit the same text | **FastAPI** can join the requests to one running check. It keeps recent results and partial progress in memory for five minutes. |
+| A search or extension check uses up part of its allowance | **SQLite** tracks Tavily’s search and evidence budgets and counts checks per verified extension account. |
+| A tester signs in | **Supabase Auth** handles Google sign-in, email verification, and sessions. The extension sends a session token, and FastAPI verifies it before a check. |
 
-Vercel hosts the web app. Render hosts FastAPI. The current Render Free instance can lose its local cache and counters when it restarts or redeploys.
+## Two ways into the same backend
 
-## Run locally
+Paste text or a public post URL into the **React site on Vercel**. Or open **ClaimMesh Beta in Chrome** and choose **Check with ClaimMesh** on a LinkedIn or X post. Both entry points call the same **FastAPI service on Render**.
 
-Use Python 3.11 and Node.js. Copy `backend/.env.example` to `backend/.env` and set `GROQ_API_KEY`. The other provider keys enable fallbacks.
+**LangGraph** passes typed results between agents. **Pydantic** validates their shape. **Groq** is the first model provider, with Gemini, OpenRouter, and NVIDIA fallbacks when configured. Render’s free instance uses local storage, so cache entries and counters can reset after a restart. [Backend assembly](backend/app/pipeline.py) · [Model router](backend/app/llm/router.py)
+
+<details>
+<summary><strong>Run ClaimMesh locally</strong></summary>
+
+Use Python 3.11 and Node.js. Copy `backend/.env.example` to `backend/.env`, then set `GROQ_API_KEY`. Other provider keys enable fallbacks.
 
 **Backend**
 
@@ -60,7 +69,7 @@ python -m venv .venv
 .venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-**Web app** in a second terminal from the repository root
+**Web app** from the repository root in a second terminal
 
 ```powershell
 cd web
@@ -68,4 +77,6 @@ npm ci
 npm run dev
 ```
 
-See [beta setup](extension/BETA.md) for extension packaging, Supabase Auth, and hosting configuration.
+[Extension packaging, Supabase Auth, and hosting setup](extension/BETA.md)
+
+</details>
