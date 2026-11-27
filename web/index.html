@@ -4,6 +4,14 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="theme-color" content="#F5F0E6" />
+    <script>
+      try {
+        if (localStorage.getItem('claimmesh-theme') === 'dark') {
+          document.documentElement.classList.add('dark')
+          document.querySelector('meta[name="theme-color"]').content = '#1a1a1a'
+        }
+      } catch {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="description" content="Check claims in a social post and read the sources behind each verdict." />
     <title>ClaimMesh — Check before you share</title>

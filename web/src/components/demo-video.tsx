@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { Highlighter } from './ui/highlighter'
 
 export function DemoVideo() {
   const player = useRef<HTMLVideoElement>(null)
@@ -24,7 +25,11 @@ export function DemoVideo() {
 
   return (
     <section className="demo-video" aria-labelledby="demo-title">
-      <h2 id="demo-title">See ClaimMesh in action</h2>
+      <h2 id="demo-title">
+        Watch <Highlighter action="underline">a post</Highlighter>
+        {' go from '}
+        <Highlighter action="highlight">claim to verdict</Highlighter>
+      </h2>
       <video ref={player} controls playsInline preload="none"
         poster="/media/claimmesh-demo.jpg" width={1920} height={1080} aria-labelledby="demo-title">
         <source src="/media/claimmesh-demo.mp4" type="video/mp4" />

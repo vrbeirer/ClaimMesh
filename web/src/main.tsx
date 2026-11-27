@@ -12,6 +12,7 @@ import 'lenis/dist/lenis.css'
 import { Button } from './components/ui/button'
 import { Textarea } from './components/ui/textarea'
 import { Badge } from './components/ui/badge'
+import { AnimatedThemeToggler } from './components/ui/animated-theme-toggler'
 import { VerdictLoading } from './components/verdict-loading'
 import { DemoVideo } from './components/demo-video'
 import { CaseFolder } from './components/case-folder'
@@ -27,6 +28,7 @@ type Claim = {
 }
 
 const labels = { verified: 'Verified', false: 'False', unverified: 'Unverified' }
+const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').trim().replace(/\/+$/, '')
 const examples = [
   ['Apollo 11', 'The first crewed Moon landing occurred in 1969.'],
   ['Tokyo 1964', 'Japan hosted the 1964 Summer Olympics.'],
@@ -47,7 +49,7 @@ const steps = [
 ]
 
 async function post<T>(path: string, data: object): Promise<T> {
-  const response = await fetch(`/api/${path}`, {
+  const response = await fetch(`${apiOrigin}/api/${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(data),
@@ -67,7 +69,10 @@ function App() {
   const [source, setSource] = useState<Platform>('linkedin')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [result, setResult] = useState<Claim[] | null>(null)
+  const verdictPulse = result?.some(claim => claim.verdict === 'false') ? 'false'
+    : result?.some(claim => claim.verdict === 'verified') ? 'verified' : undefined
   const process = useRef<HTMLElement>(null)
   const editor = useRef<HTMLTextAreaElement>(null)
 
@@ -110,12 +115,14 @@ function App() {
     event.preventDefault()
     setPending(true)
     setError('')
+    setNotice('')
     setResult(null)
     try {
       let input: { text: string; source: Platform; url?: string } = { text: text.trim(), source }
       if (mode === 'link') input = await post('resolve-post', { url: link.trim() })
       if (!input.text) throw new Error('Paste some post text to check.')
-      const response = await post<{ claims: Claim[] }>('check', input)
+      const response = await post<{ claims: Claim[]; notice?: string }>('check', input)
+      setNotice(response.notice ?? '')
       setResult(response.claims)
     } catch (failure) {
       setError(failure instanceof Error && failure.name !== 'TypeError' ? failure.message : 'Can’t reach ClaimMesh. Try again in a moment.')
@@ -127,6 +134,7 @@ function App() {
   function switchMode(next: 'text' | 'link') {
     setMode(next)
     setError('')
+    setNotice('')
     setResult(null)
   }
 
@@ -139,7 +147,10 @@ function App() {
   return <>
     <header className="page-header shell">
       <a href="#" className="signature"><Aperture size={21} aria-hidden="true" /> <span>CLAIMMESH</span></a>
-      <a href="#process" className="nav-link">How it works <ArrowDown size={13} aria-hidden="true" /></a>
+      <nav className="header-nav" aria-label="Page">
+        <a href="#process" className="nav-link">How it works <ArrowDown size={13} aria-hidden="true" /></a>
+        <AnimatedThemeToggler />
+      </nav>
     </header>
     <main className="shell">
       <section className="hero" aria-labelledby="title">
@@ -193,16 +204,16 @@ function App() {
                 <ChevronDown size={13} aria-hidden="true" />
               </span>
             </div>
-            {error && <p className="form-error" role="alert">{error}</p>}
           </form>
         </section>
-        <section className="result-pane" aria-labelledby="result-title">
-          <div className="section-heading"><h2 id="result-title">Verdict</h2><span className="mono">{result ? `${result.length} FOUND` : ''}</span></div>
+        <section className="result-pane" data-verdict-pulse={verdictPulse} aria-labelledby="result-title">
+          <div className="section-heading"><h2 id="result-title">Verdict</h2><span className="mono">{result ? `${result.length} CHECKED` : ''}</span></div>
           <div aria-live="polite" className="result-body">
+            {notice && <p className="result-notice">{notice}</p>}
             {pending ? <VerdictLoading /> : !result?.length ? <div className="empty">
               <div className="result-mark"><Aperture size={28} strokeWidth={1.15} aria-hidden="true" /></div>
               <h3>{error ? 'Check unavailable' : result ? 'No factual claims found' : 'Ready to check'}</h3>
-              <p>{error ? 'Review the message next to the checker.' : result ? 'Try a post with a specific assertion that can be checked.' : 'Verdicts, confidence, and sources appear here.'}</p>
+              <p>{error || (result ? 'Try a post with a specific assertion that can be checked.' : 'Verdicts, confidence, and sources appear here.')}</p>
             </div> : result.map((claim, index) => <article className="claim" key={index}>
               <div className="claim-meta"><Badge variant="outline" className={`verdict ${claim.verdict}`}>{labels[claim.verdict]}</Badge><span className="mono">{Math.round(claim.confidence * 100)}% CONFIDENCE</span></div>
               <h3>{claim.claim}</h3>
@@ -230,6 +241,12 @@ function App() {
           <div><dt><span className="evidence-icon"><CircleHelp size={20} aria-hidden="true" /></span><span>Unverified</span></dt><dd>The available evidence could not establish whether the claim was true or false.</dd></div>
           <div className="evidence-false"><dt><span className="evidence-icon"><CircleX size={20} aria-hidden="true" /></span><span>False</span></dt><dd>The cited evidence contradicts the claim.</dd></div>
         </dl>
+      </section>
+      <section className="extension-contact" aria-labelledby="extension-contact-title">
+        <h2 id="extension-contact-title">Want to try the ClaimMesh browser extension for free?</h2>
+        <Button asChild variant="outline" className="extension-contact-link">
+          <a href="mailto:pranavp4.work@gmail.com?subject=ClaimMesh%20extension%20access">Contact</a>
+        </Button>
       </section>
     </main>
     <footer className="shell footer"><p>Designed and developed by Pranav Patil © 2026. All rights reserved.</p><a href="#checker">Back to checker <ArrowUpRight size={14} aria-hidden="true" /></a></footer>

@@ -1,20 +1,40 @@
+import asyncio
+import hashlib
+import json
 import logging
 import os
-from contextlib import asynccontextmanager
+import re
+from collections import OrderedDict
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
+from threading import Event
+from time import monotonic
 from typing import Literal
+from urllib.parse import urlsplit
 
+import groq
 import requests
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
 from fastapi.staticfiles import StaticFiles
+from google.genai.errors import APIError as GeminiAPIError
+from instructor.v2.core.errors import InstructorRetryException
+from openai import APIError as OpenAIAPIError
 from pydantic import BaseModel, Field, HttpUrl, field_validator
+from starlette.concurrency import run_in_threadpool
 
+from app.beta_access import BetaAccess
 from app.graph.nodes.extractor import clean_post_text
+from app.llm.primary import GroqCoolingDown
 from app.pipeline import create_pipeline
 from app.post_links import resolve_post
 from app.schemas.agents import Source
+
+CHECK_TIMEOUT = 85
+RESULT_TTL = 300
+MAX_CACHED_RESULTS = 128
 
 
 class CheckRequest(BaseModel):
@@ -39,34 +59,169 @@ class CheckedClaim(BaseModel):
 
 class CheckResponse(BaseModel):
     claims: list[CheckedClaim]
+    notice: str | None = None
 
 
 class PostLink(BaseModel):
     url: HttpUrl
 
 
+class BetaEmail(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
 def create_app(pipeline_factory=create_pipeline):
+    root = Path(__file__).resolve().parents[1]
+    load_dotenv(root / ".env")
+    beta = BetaAccess(root / os.getenv("CHROMA_PATH", ".chroma") / "beta-usage.sqlite3",
+                      os.getenv("CLAIMMESH_SUPABASE_URL", ""), os.getenv("CLAIMMESH_SUPABASE_PUBLISHABLE_KEY", ""),
+                      int(os.getenv("CLAIMMESH_BETA_CHECKS_PER_HOUR", "3")))
+
     @asynccontextmanager
     async def lifespan(app):
+        beta.initialize()
         app.state.pipeline = pipeline_factory()
         yield
 
-    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
     app = FastAPI(lifespan=lifespan)
-    origin = os.getenv("EXTENSION_ORIGIN")
-    if origin and origin.startswith("chrome-extension://") and "*" not in origin:
-        app.add_middleware(CORSMiddleware, allow_origins=[origin],
-                           allow_methods=["POST"], allow_headers=["Content-Type"])
+    recent = OrderedDict()
+    in_flight = {}
+    origins = []
+    for name, scheme in (("EXTENSION_ORIGIN", "chrome-extension"), ("WEB_ORIGIN", "https")):
+        origin = os.getenv(name, "").strip().rstrip("/")
+        parsed = urlsplit(origin)
+        if parsed.scheme == scheme and parsed.hostname and origin == f"{scheme}://{parsed.netloc}" and "*" not in origin:
+            origins.append(origin)
+    if origins:
+        app.add_middleware(CORSMiddleware, allow_origins=origins,
+                           allow_methods=["POST"], allow_headers=["Content-Type", "Authorization"])
 
-    @app.post("/api/check", response_model=CheckResponse, include_in_schema=False)
-    @app.post("/check", response_model=CheckResponse)
-    def check(body: CheckRequest):
+    @app.get("/health", include_in_schema=False)
+    async def health():
+        return {"status": "ok"}
+
+    def partial_result(snapshot, message, status_code):
+        extracted, claims = snapshot
+        if claims:
+            return CheckResponse(claims=claims, notice=f"Checked {len(claims)} of {len(extracted)} claims. {message}")
+        raise HTTPException(status_code=status_code, detail=message) from None
+
+    def run_check(body: CheckRequest, stop, progress):
         try:
-            result = app.state.pipeline.invoke({"raw_text": body.text})
+            initial = {"raw_text": body.text}
+            extracted, claims = progress[0]
+            if extracted:
+                initial.update(claims=extracted, final_output=claims)
+            with closing(app.state.pipeline.stream(initial, stream_mode="values")) as states:
+                for state in states:
+                    if stop.is_set():
+                        return None
+                    progress[0] = (state.get("claims", []), state.get("final_output", []))
+            return CheckResponse(claims=progress[0][1])
+        except (groq.APIError, GroqCoolingDown, GeminiAPIError, OpenAIAPIError, InstructorRetryException):
+            if stop.is_set():
+                return None
+            logging.getLogger(__name__).warning("Claim check could not get a valid response from the AI providers")
+            return partial_result(progress[0], "The AI providers are temporarily unavailable. Check again to continue.", 503)
         except Exception as exc:
             logging.getLogger(__name__).error("Claim check failed error_type=%s", type(exc).__name__)
-            raise HTTPException(status_code=503, detail="Claim check temporarily unavailable") from None
-        return {"claims": result["final_output"]}
+            if stop.is_set():
+                return None
+            return partial_result(progress[0], "The check could not finish. Check again to continue.", 503)
+
+    async def bounded_check(body, progress):
+        stop = Event()
+        try:
+            return await asyncio.wait_for(run_in_threadpool(run_check, body, stop, progress), CHECK_TIMEOUT)
+        except TimeoutError:
+            message = "The deadline was reached. Check this post again to continue."
+            return partial_result(progress[0], message, 504)
+        finally:
+            stop.set()
+
+    def remember(key, snapshot, result):
+        recent[key] = (monotonic() + RESULT_TTL, snapshot, result)
+        recent.move_to_end(key)
+        if len(recent) > MAX_CACHED_RESULTS:
+            recent.popitem(last=False)
+
+    async def check_once(body, key, snapshot):
+        progress = [snapshot]
+        try:
+            result = await bounded_check(body, progress)
+        except HTTPException:
+            if progress[0][0]:
+                remember(key, progress[0], None)
+            raise
+        remember(key, progress[0], None if result.notice else result)
+        return result
+
+    async def shared_check(body):
+        # The graph analyzes the cleaned text. Platform and permalink are presentation metadata.
+        key = hashlib.sha256(clean_post_text(body.text).encode()).digest()
+        snapshot = ([], [])
+        cached = recent.get(key)
+        if cached:
+            expires, saved, result = cached
+            if monotonic() < expires:
+                recent.move_to_end(key)
+                if result is not None:
+                    return result
+                snapshot = saved
+            else:
+                del recent[key]
+
+        task, waiters = in_flight.get(key, (None, 0))
+        if task is None:
+            task = asyncio.create_task(check_once(body, key, snapshot))
+        in_flight[key] = (task, waiters + 1)
+        try:
+            return await asyncio.shield(task)
+        finally:
+            _, waiters = in_flight[key]
+            if waiters == 1:
+                del in_flight[key]
+                if not task.done():
+                    task.cancel()
+            else:
+                in_flight[key] = (task, waiters - 1)
+
+    async def stream_check(body: CheckRequest):
+        task = asyncio.create_task(shared_check(body))
+        try:
+            # JSON permits leading whitespace. Send it immediately so Chrome receives
+            # response headers while the pipeline is still running.
+            yield " "
+            while not task.done():
+                done, _ = await asyncio.wait({task}, timeout=10)
+                if not done:
+                    yield " "
+            try:
+                yield task.result().model_dump_json(exclude_none=True)
+            except HTTPException as exc:
+                yield json.dumps({"error": exc.detail})
+        finally:
+            if not task.done():
+                task.cancel()
+
+    @app.post("/api/check", response_model=CheckResponse, response_model_exclude_none=True, include_in_schema=False)
+    @app.post("/check", response_model=CheckResponse, response_model_exclude_none=True)
+    async def check(body: CheckRequest, stream: bool = False):
+        if re.fullmatch(r"https?://\S+", body.text.strip(), flags=re.IGNORECASE):
+            raise HTTPException(status_code=422, detail="Paste the text of the post, or use a direct public post link in the web checker.")
+        if stream:
+            return StreamingResponse(stream_check(body), media_type="application/json",
+                                     headers={"Cache-Control": "no-store"})
+        return await shared_check(body)
+
+    @app.post("/beta/check", response_model=CheckResponse, response_model_exclude_none=True)
+    async def beta_check(body: CheckRequest, authorization: str | None = Header(default=None)):
+        await run_in_threadpool(beta.consume, authorization)
+        return await check(body, stream=True)
+
+    @app.post("/beta/email-eligibility", status_code=204)
+    async def beta_email_eligibility(body: BetaEmail):
+        beta.require_permanent_email(body.email)
 
     @app.post("/api/resolve-post", response_model=CheckRequest, include_in_schema=False)
     @app.post("/resolve-post", response_model=CheckRequest)

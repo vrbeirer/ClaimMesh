@@ -3,7 +3,7 @@
 Scaled to what this project actually is (a portfolio-grade multi-agent Chrome extension, not a bank), but still worth getting right.
 
 ## Secrets
-- `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `TAVILY_API_KEY` live only in `.env`, which is gitignored. `.env.example` has placeholder values, never real ones.
+- `GROQ_API_KEY`, `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `NVIDIA_API_KEY` and `TAVILY_API_KEY` live in the ignored `.env` file during local development. `.env.example` lists model IDs and leaves key fields blank.
 - Never log API keys, even at debug level.
 - When deploying to Render/Railway, set these as platform environment variables, not baked into the Docker image or committed anywhere.
 
@@ -18,7 +18,7 @@ Scaled to what this project actually is (a portfolio-grade multi-agent Chrome ex
 - Rate-limit the backend endpoint if easy to add (even a simple in-memory per-IP limiter) — this protects the Tavily token budget from accidental abuse (e.g. a bug that causes the content script to spam requests).
 
 ## Data handling
-- No user accounts, no login, no personal data storage. This project doesn't need a database of users — keep it that way per `prd.md`'s scope.
+- The extension beta uses Supabase Auth for account profiles, verified email, and credentials. ClaimMesh stores only the provider account ID in its local quota counter. Passwords go straight to Supabase.
 - ChromaDB cache stores claim text + search results, not any personally identifying information about the user browsing. Don't accidentally log or cache the user's own identity, browsing history, or session info.
 - If logging is added for debugging, make sure it's not logging full post content persistently in a way that could leak someone else's LinkedIn/Twitter post content long-term. Short-lived debug logs during development are fine; don't ship persistent full-content logging to production.
 
@@ -27,5 +27,5 @@ Scaled to what this project actually is (a portfolio-grade multi-agent Chrome ex
 - If any skill from `SKILLS.md` involves running an install script from a third-party repo, read what the install script actually does before running it (especially anything with elevated permissions or that touches files outside the project folder).
 
 ## Out of scope for v1 (don't over-build this)
-- No need for OAuth, JWT, or any auth system — there's no user login in this version.
+- The web checker keeps its existing access model. Authentication applies to the extension beta.
 - No need for a WAF, no need for penetration testing tooling. This is proportionate security for a small free-tier project, not enterprise hardening.

@@ -6,7 +6,7 @@ from app.graph.nodes.critic import critique
 from app.graph.nodes.extractor import extract
 from app.graph.nodes.research import research
 from app.graph.nodes.verifier import verify
-from app.schemas.agents import Evidence
+from app.schemas.agents import Extraction, Evidence, Research
 
 
 def test_real_nodes_with_scripted_providers():
@@ -38,3 +38,44 @@ def test_real_nodes_with_scripted_providers():
     assert seen == ["extractor", "research", "verifier", "critic"]
     assert result["final_output"] == [{"claim": claim, "verdict": "verified", "confidence": 0.9,
                                        "sources": [source], "retries_used": 0}]
+
+
+def test_verifier_reconsiders_evidence_using_critic_feedback():
+    claim = "The final was played in Madrid."
+    title = "Official match report"
+    evidence = Research.model_validate({"evidence": [{
+        "title": title * 12,
+        "url": "https://example.org/match",
+        "snippet": "The final was played in Barcelona.",
+    }]})
+    source = {"title": "example.org", "url": "https://example.org/match"}
+    feedback = "The match report identifies Barcelona as the venue for this final."
+
+    def generate(agent, prompt, payload, schema):
+        if agent == "verifier":
+            assert payload["evidence"][0]["title"] == source["title"]
+            if "review_feedback" not in payload:
+                return schema(verdict="unverified", sources=[source], confidence=0.1, reasoning="Unsure.")
+            assert payload["review_feedback"] == feedback
+            return schema(verdict="false", sources=[source], confidence=0.98, reasoning=feedback)
+        approved = payload["assessment"]["verdict"] == "false"
+        return schema(approved=approved, feedback="" if approved else feedback)
+
+    graph = build_graph(lambda _: Extraction(claims=[claim]), lambda *_: evidence,
+                        partial(verify, generate), partial(critique, generate))
+    result = graph.invoke({"raw_text": claim})
+    assert result["final_output"] == [{"claim": claim, "verdict": "false", "confidence": 0.98,
+                                       "sources": [source], "retries_used": 1}]
+
+
+def test_empty_research_avoids_model_calls_and_still_retries():
+    claim = "The unpublished report counted 12 trees."
+    generate = Mock(side_effect=AssertionError("No verdict or review call is needed for empty evidence"))
+    search = Mock(return_value=Research(evidence=[]))
+    graph = build_graph(lambda _: Extraction(claims=[claim]), search,
+                        partial(verify, generate), partial(critique, generate))
+    result = graph.invoke({"raw_text": claim})["final_output"]
+    assert result == [{"claim": claim, "verdict": "unverified", "confidence": 0,
+                       "sources": [], "retries_used": 2}]
+    assert [call.args[1] for call in search.call_args_list] == [0, 1, 2]
+    generate.assert_not_called()

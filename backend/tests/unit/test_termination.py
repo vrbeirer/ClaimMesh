@@ -29,7 +29,7 @@ def test_graph_forces_unverified_after_exactly_two_retries(approve_at_cap):
         assert visits[claim] <= 3
         return Research(evidence=[])
 
-    def verify(claim, research):
+    def verify(claim, research, feedback):
         return Verdict(verdict="verified", confidence=0.99, reasoning="Unsupported.", sources=[])
 
     def critique(claim, evidence, verdict):
@@ -56,7 +56,7 @@ def test_retry_keeps_prior_evidence_only_for_current_claim():
     def research(claim, retry, feedback, previous):
         return Research(evidence=[evidence] if claim == "First" and retry == 0 else [])
 
-    def verify(claim, result):
+    def verify(claim, result, feedback):
         seen.append((claim, result.evidence))
         return Verdict(verdict="unverified", confidence=0, reasoning="Insufficient evidence", sources=[])
 

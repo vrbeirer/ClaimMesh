@@ -1,0 +1,114 @@
+@font-face {
+  font-family: Qwigley;
+  src: url("fonts/qwigley-latin-400-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+:root {
+  --cream: #f5f0e6;
+  --paper: #faf7f0;
+  --ink: #1a1a1a;
+  --charcoal: #4a4a47;
+  --line: #bbb7ae;
+  background: var(--cream);
+  color: var(--ink);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+
+body { margin: 0; }
+
+main {
+  box-sizing: border-box;
+  width: 416px;
+  padding: 22px 26px 20px;
+}
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+h1 {
+  margin: 0;
+  font: 400 60px/.94 Qwigley, cursive;
+}
+
+label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 5px;
+}
+
+textarea,
+input,
+select,
+button {
+  box-sizing: border-box;
+  border: 1px solid var(--charcoal);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  padding: 11px 12px;
+  resize: vertical;
+}
+
+.controls {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+select,
+button {
+  min-height: 44px;
+  padding-inline: 11px;
+}
+
+button {
+  background: transparent;
+  font-weight: 600;
+  padding-inline: 15px;
+}
+
+button:enabled { cursor: pointer; }
+button:enabled:hover { background: var(--paper); }
+button:enabled:active { box-shadow: inset 0 0 0 1px currentColor; }
+button:disabled,
+select:disabled { opacity: .65; }
+
+:is(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+#beta-access:not([hidden]) { margin-bottom: 16px; }
+#account-status { margin: 0 0 8px; color: var(--charcoal); overflow-wrap: anywhere; }
+
+#check-status {
+  margin: 12px 0 8px;
+  color: var(--charcoal);
+}
+
+#check-status:empty { margin: 0; }
+
+#feed-status {
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  color: var(--charcoal);
+  font-size: 12px;
+}

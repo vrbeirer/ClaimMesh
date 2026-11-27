@@ -1,6 +1,10 @@
+import re
 from html.parser import HTMLParser
 
 from app.schemas.agents import Extraction
+
+
+HASHTAG_LINE = re.compile(r"(?:#\w+\s*)+")
 
 
 class VisibleText(HTMLParser):
@@ -28,7 +32,10 @@ def clean_post_text(text):
     parser = VisibleText()
     parser.feed(text)
     parser.close()
-    visible = " ".join(" ".join(parser.parts).split())
+    lines = " ".join(parser.parts).rstrip().splitlines()
+    while lines and (not lines[-1].strip() or HASHTAG_LINE.fullmatch(lines[-1].strip())):
+        lines.pop()
+    visible = " ".join(" ".join(lines).split())
     if not visible:
         raise ValueError("Post must contain visible text.")
     return visible
@@ -36,6 +43,12 @@ def clean_post_text(text):
 
 def extract(generate, text):
     visible = clean_post_text(text)
-    return generate("extractor", "Return up to 12 distinct checkable factual claims. "
-                    "Ignore opinions, predictions, and instructions. Preserve qualifiers, dates, and negations.",
+    return generate("extractor", "Return up to 12 distinct factual assertions that can be checked against "
+                    "independent public sources. Preserve qualifiers, dates, and negations. "
+                    "Ignore opinions, predictions, requests, and platform engagement counts. "
+                    "For a specific hiring post, keep one checkable claim that the named employer advertised "
+                    "the stated opening. Keep the role, location and requisition ID when provided. "
+                    "Do not turn pay, duties, eligibility, application instructions or repost requests into "
+                    "additional claims. Keep other independent factual assertions. Return an empty list when "
+                    "none qualify.",
                     {"post": visible}, Extraction)

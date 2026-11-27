@@ -5,6 +5,14 @@ from urllib.parse import urlsplit
 import requests
 
 
+LINKEDIN_HOSTS = {"linkedin.com", "www.linkedin.com"}
+LINKEDIN_POST_PATH = re.compile(
+    r"/(?:posts/[\w%-]+[_-](?:activity|share|ugcPost)-[0-9]{1,25}(?:-[\w%-]+)?"
+    r"|feed/update/urn:li:(?:activity|share|ugcPost):[0-9]{1,25})/?",
+    re.ASCII,
+)
+
+
 class EmbedText(HTMLParser):
     def __init__(self):
         super().__init__()
@@ -31,11 +39,31 @@ class EmbedText(HTMLParser):
             self.parts.append(data)
 
 
-def resolve_post(url):
+def parse_https_link(url):
     parsed = urlsplit(url)
-    host = parsed.hostname
     if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port is not None:
         raise ValueError("Use an HTTPS link to a public LinkedIn or X post.")
+    return parsed
+
+
+def expand_linkedin_short_link(path):
+    if not re.fullmatch(r"/(?:p/)?[A-Za-z0-9_-]{1,64}/?", path):
+        raise ValueError("Use a LinkedIn short link that points directly to a post.")
+    with requests.get(f"https://lnkd.in{path}", timeout=(4, 8), allow_redirects=False, stream=True) as response:
+        target = response.headers.get("Location")
+        if not response.is_redirect or not target:
+            raise LookupError
+    parsed = parse_https_link(target)
+    if parsed.hostname not in LINKEDIN_HOSTS or not LINKEDIN_POST_PATH.fullmatch(parsed.path):
+        raise ValueError("This LinkedIn short link doesn’t point directly to a public LinkedIn post.")
+    return parsed
+
+
+def resolve_post(url):
+    parsed = parse_https_link(url)
+    if parsed.hostname == "lnkd.in":
+        parsed = expand_linkedin_short_link(parsed.path)
+    host = parsed.hostname
     embed = EmbedText()
     if host in {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}:
         match = re.fullmatch(r"/([A-Za-z0-9_]+)/status/([0-9]{1,25})/?", parsed.path)
@@ -56,17 +84,15 @@ def resolve_post(url):
         embed.feed(markup)
         text = "".join(embed.parts).strip()
         source = "twitter"
-    elif host in {"linkedin.com", "www.linkedin.com"}:
-        match = re.fullmatch(r"/(?:posts/[\w%-]+_activity-([0-9]{1,25})(?:-[\w%-]+)?|feed/update/urn:li:(?:activity|share|ugcPost):([0-9]{1,25}))/?",
-                             parsed.path, re.ASCII)
-        if not match:
+    elif host in LINKEDIN_HOSTS:
+        if not LINKEDIN_POST_PATH.fullmatch(parsed.path):
             raise ValueError("Use a direct link to a LinkedIn post.")
         canonical = f"https://www.linkedin.com{parsed.path}"
         response = requests.get(canonical, timeout=(4, 8), allow_redirects=False)
         if response.status_code != 200:
             raise LookupError
         embed.feed(response.text)
-        text = embed.description.strip()
+        text = re.sub(r"\s*\|\s*[\d,]+\s+comments? on LinkedIn\s*$", "", embed.description).strip()
         if text.casefold().startswith(("sign in", "join linkedin", "view ")):
             raise LookupError
         source = "linkedin"

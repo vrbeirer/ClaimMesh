@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from app.llm.router import Router
+from app.llm.primary import GroqCoolingDown, Primary
 from app.schemas.agents import Extraction
 
 
@@ -32,3 +33,35 @@ def test_primary_success_skips_backup(monkeypatch):
     router.primary.generate.return_value = Extraction(claims=[])
     assert router.generate("extractor", "Extract", {}, Extraction).claims == []
     assert router.backup is None
+
+
+@pytest.mark.parametrize("body", [{"code": "tool_use_failed"}, {"error": {"code": "tool_use_failed"}}])
+def test_primary_retries_groq_tool_rejection(monkeypatch, body):
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setenv("GROQ_MODEL", "test")
+    primary = Primary()
+    primary.client = Mock()
+    response = httpx.Response(400, request=httpx.Request("POST", "https://example.org"))
+    rejection = groq.BadRequestError("Tool call validation failed", response=response, body=body)
+    complete = primary.client.chat.completions.create
+    complete.side_effect = [rejection, Extraction(claims=[])]
+
+    assert primary.generate("extractor", "Extract", {}, Extraction).claims == []
+    assert complete.call_count == 2
+
+
+def test_groq_rate_limit_uses_cooldown_without_retrying(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test")
+    monkeypatch.setenv("GROQ_MODEL", "test")
+    primary = Primary()
+    primary.client = Mock()
+    response = httpx.Response(429, headers={"Retry-After": "20"},
+                              request=httpx.Request("POST", "https://example.org"))
+    complete = primary.client.chat.completions.create
+    complete.side_effect = groq.RateLimitError("Rate limit", response=response, body=None)
+
+    with pytest.raises(groq.RateLimitError):
+        primary.generate("extractor", "Extract", {}, Extraction)
+    with pytest.raises(GroqCoolingDown):
+        primary.generate("verifier", "Verify", {}, Extraction)
+    assert complete.call_count == 1

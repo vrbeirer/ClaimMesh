@@ -20,9 +20,16 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
     if not retry:
         cached = cache.lookup(claim)
     if cached is None or cached[0] not in {"ddgs", "duckduckgo"}:
-        plan = generate("research", "Form a neutral search query. Review existing evidence on retry. "
-                        "Set reuse_existing if the feedback can be resolved with those sources. "
-                        "Otherwise target only the missing evidence.",
+        plan = generate("research", "Form a neutral search query for authoritative records about the "
+                        "named subject and the specific fact in dispute. Seek records that can either "
+                        "confirm the claim or establish the actual value if it is wrong. For a disputed "
+                        "team role, prefer an official career history for the named person on the "
+                        "first search. Include their full name when it is unambiguous. Leave out a "
+                        "possibly mistaken sport or team when it would hide records of their career. "
+                        "For a specific job opening, use the employer, exact job title or requisition ID, "
+                        "and location to find its official careers listing. "
+                        "On retry, set reuse_existing only if the existing sources resolve the feedback. "
+                        "Otherwise seek the missing evidence, using a different angle.",
                         {"claim": claim, "feedback": feedback, "attempt": retry,
                          "existing": [item.model_dump(mode="json") for item in previous]}, SearchPlan)
         if retry and previous and plan.reuse_existing:
@@ -37,7 +44,7 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
     if cached and cached[0] in {"ddgs", "duckduckgo"}:
         return Research(evidence=[item for item in cached[1].evidence if (item.url, item.snippet) not in known])
 
-    items = [item for item in ddgs_search(plan.query, claim) if (item.url, item.snippet) not in known]
+    items = [item for item in ddgs_search(plan.query, None if retry else claim) if (item.url, item.snippet) not in known]
     if items:
         result = Research(evidence=items)
         cache.save(lookup, result, "ddgs")

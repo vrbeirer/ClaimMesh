@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClaimMesh account</title>
+  <link rel="stylesheet" href="auth.css">
+  <script src="beta_config.js" defer></script>
+  <script src="auth_client.js" defer></script>
+  <script src="auth.js" defer></script>
+</head>
+<body>
+  <main class="account-layout">
+    <aside class="brand-panel" aria-label="About ClaimMesh">
+      <div class="brand"><img src="aperture.svg" alt="" width="30" height="30"> ClaimMesh</div>
+      <div class="brand-copy">
+        <p class="brand-title">Check the claim.<br>See the evidence.</p>
+        <p>Fact-check posts on LinkedIn and X from your feed.</p>
+      </div>
+    </aside>
+
+    <div class="account-panel">
+      <section id="signed-out" aria-labelledby="account-heading" hidden>
+        <h1 id="account-heading">Sign in</h1>
+        <p id="account-intro" class="intro">Use your account to check posts with ClaimMesh.</p>
+        <div id="google-option" hidden>
+          <button class="secondary full-width" type="button" id="google">Continue with Google</button>
+          <div class="divider" aria-hidden="true">or use email</div>
+        </div>
+        <form id="credentials">
+          <div class="field" id="name-field" hidden>
+            <label for="name">Name</label>
+            <input id="name" maxlength="100" autocomplete="name">
+          </div>
+          <div class="field">
+            <label for="email">Email address</label>
+            <input id="email" type="email" required maxlength="254" autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div class="password-field">
+              <input id="password" type="password" required maxlength="72" autocomplete="current-password">
+              <button type="button" id="toggle-password" class="text-action" aria-controls="password">Show</button>
+            </div>
+            <p id="password-hint" class="hint" hidden>Use at least 8 characters.</p>
+          </div>
+          <button class="primary full-width" id="submit-credentials" type="submit">Sign in</button>
+        </form>
+        <div class="account-actions">
+          <button type="button" id="switch-mode" class="text-action">Create an account</button>
+          <button type="button" id="show-verification" class="text-action">Enter a verification code</button>
+        </div>
+      </section>
+
+      <section id="verify-email" aria-labelledby="verify-heading" hidden>
+        <h1 id="verify-heading">Check your email</h1>
+        <p class="intro">Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.</p>
+        <form id="verification">
+          <div class="field">
+            <label for="verify-address">Email address</label>
+            <input id="verify-address" type="email" required maxlength="254" autocomplete="email">
+          </div>
+          <div class="field">
+            <label for="email-code">Verification code</label>
+            <input id="email-code" required pattern="[0-9]{6,10}" maxlength="10" inputmode="numeric" autocomplete="one-time-code">
+          </div>
+          <button class="primary full-width" type="submit">Verify and sign in</button>
+        </form>
+        <div class="account-actions">
+          <button type="button" id="resend" class="text-action">Resend code</button>
+          <button type="button" id="return-to-sign-in" class="text-action">Back to sign in</button>
+        </div>
+      </section>
+
+      <section id="signed-in" aria-labelledby="success-heading" hidden>
+        <span class="success-mark" aria-hidden="true">✓</span>
+        <h1 id="success-heading" tabindex="-1">You’re signed in</h1>
+        <p id="signed-in-email" class="account-email"></p>
+        <p class="intro">Open your feed and select <strong>Check with ClaimMesh</strong> on a post.</p>
+        <div class="feed-actions">
+          <a class="primary" href="https://www.linkedin.com/feed/">Open LinkedIn</a>
+          <a class="secondary" href="https://x.com/home">Open X</a>
+        </div>
+        <button type="button" id="sign-out" class="text-action">Sign out</button>
+      </section>
+      <p id="auth-status" role="status">Loading your account…</p>
+    </div>
+  </main>
+</body>
+</html>

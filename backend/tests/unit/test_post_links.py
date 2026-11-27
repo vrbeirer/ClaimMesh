@@ -1,8 +1,39 @@
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 
 from app import post_links
+
+
+def test_linkedin_short_link_resolves_a_share_post(monkeypatch):
+    canonical = "https://www.linkedin.com/posts/example_announcement-share-123-AbCd/"
+    redirect = MagicMock(is_redirect=True, headers={"Location": f"{canonical}?utm_source=example"})
+    redirect.__enter__.return_value = redirect
+    post = Mock(status_code=200, text='<meta property="og:description" content="A factual post. | 1,899 comments on LinkedIn">')
+    get = Mock(side_effect=[redirect, post])
+    monkeypatch.setattr(post_links.requests, "get", get)
+
+    assert post_links.resolve_post("https://lnkd.in/p/example?tracking=1") == {
+        "source": "linkedin", "url": canonical, "text": "A factual post.",
+    }
+    assert [call.args[0] for call in get.call_args_list] == ["https://lnkd.in/p/example", canonical]
+    assert all(not call.kwargs["allow_redirects"] for call in get.call_args_list)
+
+
+@pytest.mark.parametrize("target", [
+    "https://www.linkedin.com.example.org/posts/example-share-123",
+    "https://www.linkedin.com/in/example",
+    "https://www.linkedin.com:8443/posts/example-share-123",
+])
+def test_linkedin_short_link_never_fetches_unsupported_targets(monkeypatch, target):
+    redirect = MagicMock(is_redirect=True, headers={"Location": target})
+    redirect.__enter__.return_value = redirect
+    get = Mock(return_value=redirect)
+    monkeypatch.setattr(post_links.requests, "get", get)
+
+    with pytest.raises(ValueError):
+        post_links.resolve_post("https://lnkd.in/p/example")
+    get.assert_called_once()
 
 
 def test_x_embed_extracts_post_text_and_drops_tracking(monkeypatch):

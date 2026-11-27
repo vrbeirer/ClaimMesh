@@ -65,6 +65,7 @@ def pipeline(request):
 @pytest.mark.parametrize(("post", "expected"), [
     ("Venus is the second planet from the Sun.", "verified"),
     ("The Moon is larger than Earth.", "false"),
+    ("dhoni was indian basketball captain", "false"),
     ("Japan hosted the 1964 Summer Olympics.", "verified"),
     ("The Pacific Ocean is smaller than the Mediterranean Sea.", "false"),
     ("The first crewed Moon landing occurred in 1969.", "verified"),

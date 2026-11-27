@@ -27,7 +27,7 @@ def build_graph(extract, research, verify, critique):
         return {"research_results": result}
 
     def verify_node(state):
-        return {"verdict": verify(state["current_claim"], state["research_results"])}
+        return {"verdict": verify(state["current_claim"], state["research_results"], state["feedback"])}
 
     def critic_node(state):
         decision = critique(state["current_claim"], state["research_results"], state["verdict"])
@@ -52,6 +52,9 @@ def build_graph(extract, research, verify, critique):
     def after_claim(state):
         return "next_claim" if len(state["final_output"]) < len(state["claims"]) else END
 
+    def start(state):
+        return after_claim(state) if "claims" in state else "extractor"
+
     graph.add_node("extractor", extract_node)
     graph.add_node("next_claim", next_claim)
     graph.add_node("research", research_node)
@@ -59,7 +62,7 @@ def build_graph(extract, research, verify, critique):
     graph.add_node("critic", critic_node)
     graph.add_node("retry", retry)
     graph.add_node("finalize", finalize)
-    graph.add_edge(START, "extractor")
+    graph.add_conditional_edges(START, start)
     graph.add_conditional_edges("extractor", after_claim)
     graph.add_edge("next_claim", "research")
     graph.add_edge("research", "verifier")

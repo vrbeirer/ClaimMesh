@@ -8,3 +8,4 @@ __pycache__/
 .chroma/
 node_modules/
 web/dist/
+/sendable_extension_file.zip

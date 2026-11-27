@@ -1,0 +1,223 @@
+const element = id => document.getElementById(id);
+const status = element("auth-status");
+const email = element("email");
+const password = element("password");
+const name = element("name");
+const verifyAddress = element("verify-address");
+const emailCode = element("email-code");
+const auth = globalThis.claimMeshAuth;
+const origin = globalThis.claimMeshBetaOrigin;
+let creating = false;
+let busy = false;
+
+function show(section) {
+  for (const id of ["signed-out", "verify-email", "signed-in"]) element(id).hidden = id !== section;
+}
+
+function setStatus(message = "", isError = false) {
+  status.toggleAttribute("data-error", isError);
+  status.textContent = message;
+}
+
+function setPasswordVisible(visible) {
+  password.type = visible ? "text" : "password";
+  element("toggle-password").textContent = visible ? "Hide" : "Show";
+}
+
+function setMode(value) {
+  creating = value;
+  element("name-field").hidden = !value;
+  name.required = value;
+  password.minLength = value ? 8 : 1;
+  password.autocomplete = value ? "new-password" : "current-password";
+  element("password-hint").hidden = !value;
+  if (value) password.setAttribute("aria-describedby", "password-hint");
+  else password.removeAttribute("aria-describedby");
+  setPasswordVisible(false);
+  element("account-heading").textContent = value ? "Create an account" : "Sign in";
+  element("account-intro").textContent = value ? "Create an account to check posts with ClaimMesh."
+    : "Use your account to check posts with ClaimMesh.";
+  element("submit-credentials").textContent = value ? "Create account" : "Sign in";
+  element("switch-mode").textContent = value ? "Back to sign in" : "Create an account";
+}
+
+async function task(action, pending = "Working…") {
+  if (busy) return;
+  busy = true;
+  setStatus(pending);
+  const buttons = document.querySelectorAll("button");
+  buttons.forEach(button => { button.disabled = true; });
+  try {
+    setStatus(await action());
+  } catch (error) {
+    const messages = {
+      invalid_credentials: "That email and password did not match.",
+      otp_expired: "That code is invalid or expired. Request a new code.",
+      weak_password: "Choose a stronger password and try again.",
+      over_email_send_rate_limit: "Wait a moment before requesting another email.",
+      email_address_invalid: "Enter a valid email address.",
+      email_address_not_authorized: "Verification email is unavailable for this address.",
+      unexpected_failure: "The sign-in service couldn’t complete the request. Try again in a moment.",
+    };
+    const message = error.name === "TypeError" || error.name === "TimeoutError"
+      ? "Couldn’t reach the sign-in service. Check your connection and try again."
+      : messages[error.code] ?? (error.status === 429 ? "Too many requests. Wait a moment and try again."
+        : error.message || "Sign-in failed. Try again.");
+    setStatus(message, true);
+  } finally {
+    password.value = "";
+    setPasswordVisible(false);
+    busy = false;
+    buttons.forEach(button => { button.disabled = false; });
+  }
+}
+
+async function eligible(address) {
+  const response = await fetch(`${origin}/beta/email-eligibility`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: address }),
+    credentials: "omit", redirect: "error", signal: AbortSignal.timeout(12000),
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(typeof result.detail === "string" ? result.detail : "Could not check that email address. Try again.");
+  }
+}
+
+async function complete(data) {
+  if (!data.user?.email) throw new Error("The sign-in service did not return an email address.");
+  await eligible(data.user.email);
+  await auth.saveSession(data);
+  element("signed-in-email").textContent = data.user.email;
+  show("signed-in");
+  element("success-heading").focus();
+}
+
+function verify(address) {
+  verifyAddress.value = address;
+  emailCode.value = "";
+  show("verify-email");
+  (address ? emailCode : verifyAddress).focus();
+}
+
+function base64Url(bytes) {
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+async function withGoogle() {
+  const verifier = base64Url(crypto.getRandomValues(new Uint8Array(32)));
+  const challenge = base64Url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier))));
+  const callback = new URL(chrome.identity.getRedirectURL("supabase"));
+  const authorize = new URL("/auth/v1/authorize", globalThis.claimMeshAuthConfig.origin);
+  authorize.search = new URLSearchParams({ provider: "google", redirect_to: callback.href,
+    code_challenge: challenge, code_challenge_method: "s256" });
+  let redirect;
+  try {
+    redirect = await chrome.identity.launchWebAuthFlow({ url: authorize.href, interactive: true });
+  } catch (error) {
+    if (/did not approve|cancel|closed/i.test(error.message)) {
+      return "Google sign-in was canceled. You can try again or use email.";
+    }
+    throw new Error("Couldn’t open Google sign-in. Try again or use email.");
+  }
+  if (!redirect) return "Google sign-in ended. You can try again or use email.";
+  const returned = new URL(redirect);
+  const code = returned.searchParams.get("code");
+  if (returned.origin !== callback.origin || returned.pathname !== callback.pathname) {
+    throw new Error("Google sign-in returned to an unexpected address. Use email to sign in.");
+  }
+  if (!code) {
+    throw new Error("Google didn’t authorize sign-in. Try another Google account or use email.");
+  }
+  const data = await auth.request("token?grant_type=pkce", { body: { auth_code: code, code_verifier: verifier } });
+  await complete(data);
+}
+
+element("google").addEventListener("click", () => void task(withGoogle, "Waiting for Google…"));
+element("toggle-password").addEventListener("click", () => setPasswordVisible(password.type === "password"));
+element("switch-mode").addEventListener("click", () => {
+  setMode(!creating);
+  setStatus();
+  (creating ? name : email).focus();
+});
+element("show-verification").addEventListener("click", () => { verify(email.value.trim()); setStatus(); });
+element("return-to-sign-in").addEventListener("click", () => {
+  email.value = verifyAddress.value.trim();
+  setMode(false);
+  show("signed-out");
+  setStatus();
+  email.focus();
+});
+element("credentials").addEventListener("submit", event => {
+  event.preventDefault();
+  if (creating && !name.value.trim()) {
+    setStatus("Enter your name to create an account.", true);
+    name.focus();
+    return;
+  }
+  void task(async () => {
+    const address = email.value.trim();
+    const credentials = { email: address, password: password.value };
+    if (creating) {
+      const fullName = name.value.trim();
+      await eligible(address);
+      await auth.request("signup", { body: { ...credentials, data: { full_name: fullName } } });
+      verify(address);
+      return "Check your inbox for a verification code.";
+    }
+    try {
+      await complete(await auth.request("token?grant_type=password", { body: credentials }));
+    } catch (error) {
+      if (error.code !== "email_not_confirmed") throw error;
+      verify(address);
+      return "Verify your email before signing in. You can request a new code here.";
+    }
+  }, creating ? "Creating your account…" : "Signing in…");
+});
+
+element("verification").addEventListener("submit", event => {
+  event.preventDefault();
+  void task(async () => {
+    const address = verifyAddress.value.trim();
+    await eligible(address);
+    const data = await auth.request("verify", { body: { email: address, token: emailCode.value, type: "email" } });
+    await complete(data);
+    emailCode.value = "";
+  }, "Checking your code…");
+});
+
+element("resend").addEventListener("click", () => {
+  if (!verifyAddress.reportValidity()) return;
+  void task(async () => {
+    const address = verifyAddress.value.trim();
+    await eligible(address);
+    await auth.request("resend", { body: { email: address, type: "signup" } });
+    return "Check your inbox for a new verification code.";
+  }, "Sending a new code…");
+});
+
+element("sign-out").addEventListener("click", () => void task(async () => {
+  await auth.signOut();
+  setMode(false);
+  show("signed-out");
+  email.focus();
+}, "Signing out…"));
+
+if (origin && globalThis.claimMeshAuthConfig) {
+  void task(async () => {
+    try {
+      const session = await auth.readSession();
+      if (session) element("signed-in-email").textContent = session.email;
+      show(session ? "signed-in" : "signed-out");
+    } catch {
+      show("signed-out");
+      throw new Error("Couldn’t load your saved sign-in. Try signing in again.");
+    }
+  }, "Loading your account…");
+  if (chrome.identity?.launchWebAuthFlow) {
+    void auth.request("settings", { method: "GET" })
+      .then(settings => { element("google-option").hidden = settings.external?.google === false; })
+      .catch(() => { element("google-option").hidden = false; });
+  }
+} else {
+  setStatus("Sign-in will be available after the beta is configured for deployment.");
+}

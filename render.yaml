@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: claimmesh-backend
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: backend
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: NVIDIA_API_KEY
+        sync: false
+      - key: TAVILY_API_KEY
+        sync: false
+      - key: CLAIMMESH_SUPABASE_URL
+        sync: false
+      - key: CLAIMMESH_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: EXTENSION_ORIGIN
+        value: chrome-extension://ojljdangibkkjfmdjkabjnhpngefhkjj

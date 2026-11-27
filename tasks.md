@@ -34,10 +34,10 @@ Build in this order. Don't jump ahead to the extension before the backend pipeli
 - [x] Reuse the Phase 1 pytest tests for loop termination.
 
 ## Phase 5 — Extension shell
-- [ ] `manifest.json` (MV3), permissions scoped to linkedin.com and x.com/twitter.com only.
-- [ ] Content script: detect posts in feed, extract visible text, send to service worker.
-- [ ] Service worker: fetch call to the backend (localhost during dev), return result to content script.
-- [ ] Badge component: inject near post, color-coded, loading state, click-to-expand panel. Apply the chosen skill(s) from `design.md` here.
+- [x] `manifest.json` (MV3), with content scripts scoped to LinkedIn and X/Twitter and backend access scoped to loopback.
+- [x] Content script: detect posts in feed, extract visible text, send to service worker. Verified against both feed fixtures in Chrome.
+- [x] Service worker: fetch call to the backend (localhost during dev), return result to content script. Verified against the live local API from both feed fixtures.
+- [x] Badge component: inject near post, color-coded, loading state, click-to-expand panel. Verified loading, verdict, sources, empty results and errors in Chrome.
 - [ ] Manual test: load unpacked in Chrome, verify badges appear on real LinkedIn and Twitter/X posts against the locally running backend.
 
 ## Phase 6 — Deploy

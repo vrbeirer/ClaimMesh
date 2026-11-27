@@ -10,6 +10,8 @@ Use a compact case folder beside the title. Hovering or activating it fans out f
 
 Use the same cream, ink and charcoal tokens in the extension badge and panel. Keep the verdict colors, native disclosure behavior, system fonts and motion-free styling.
 
+The web navigation places a Magic UI theme toggle beside How it works. It saves the light or dark preference and uses a circular reveal when motion is enabled. Use the cream and ink palette in light mode and reverse their roles in dark mode. Leave generous gaps around the process, demo and evidence sections. Center the demo heading and use Magic UI to underline “a post” in orange and highlight “claim to verdict” in blue, following the supplied reference. Only the Verdict panel’s border pulses, three times in green for Verified or red for False. For mixed results, False takes priority. Unverified alone leaves the border still. Disable the pulse when reduced motion is enabled.
+
 ## What needs designing
 This is a Chrome extension badge + expandable panel that gets injected into someone else's page (LinkedIn or Twitter/X feed). The design challenge is narrow but real: it has to look intentional and clean sitting inside a feed it doesn't control, not like a browser-extension afterthought.
 

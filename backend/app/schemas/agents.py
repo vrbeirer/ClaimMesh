@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel, Field, HttpUrl
+from pydantic import BaseModel, Field, HttpUrl, model_validator
 
 
 MAX_CLAIMS = 12
@@ -17,6 +17,13 @@ class Source(BaseModel):
 
 class Evidence(Source):
     snippet: str
+
+    @model_validator(mode="after")
+    def normalize_title(self):
+        title = " ".join(self.title.split())
+        # Some search results join several unrelated headlines into one title.
+        self.title = title if 0 < len(title) <= 160 else (self.url.host or str(self.url))
+        return self
 
 
 class Research(BaseModel):
