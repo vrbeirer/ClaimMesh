@@ -25,4 +25,4 @@ The extension allows 3 checks per account each UTC hour by default. Set `CLAIMME
 
 Deploy the root `render.yaml` as a Render Blueprint. Enter the provider and Supabase values during setup, then check that the Render URL responds at `/health`. Render Free can spin down when idle. Its temporary filesystem can reset the cache and usage counters.
 
-Import the same GitHub repository in Vercel as a Vite project with root directory `web`. Set the production `VITE_API_ORIGIN` to the Render service's HTTPS origin. Set `WEB_ORIGIN` on Render to the production Vercel site's HTTPS origin. Verify a web check and an authenticated extension check before distributing the ZIP.
+Import the same GitHub repository in Vercel as a Vite project with root directory `web`. Set the production `VITE_API_ORIGIN` to the Render service's HTTPS origin. Set `WEB_ORIGIN` on Render to the production Vercel site's HTTPS origin. Separate multiple site origins with commas. Verify a web check and an authenticated extension check before distributing the ZIP.

@@ -87,8 +87,11 @@ def create_app(pipeline_factory=create_pipeline):
     recent = OrderedDict()
     in_flight = {}
     origins = []
-    for name, scheme in (("EXTENSION_ORIGIN", "chrome-extension"), ("WEB_ORIGIN", "https")):
-        origin = os.getenv(name, "").strip().rstrip("/")
+    extension_origin = os.getenv("EXTENSION_ORIGIN", "")
+    web_origins = os.getenv("WEB_ORIGIN", "").split(",")
+    configured_origins = [(extension_origin, "chrome-extension"), *((origin, "https") for origin in web_origins)]
+    for value, scheme in configured_origins:
+        origin = value.strip().rstrip("/")
         parsed = urlsplit(origin)
         if parsed.scheme == scheme and parsed.hostname and origin == f"{scheme}://{parsed.netloc}" and "*" not in origin:
             origins.append(origin)
