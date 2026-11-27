@@ -7,6 +7,8 @@ from threading import Lock
 import groq
 import instructor
 
+GROQ_MODEL = "openai/gpt-oss-120b"
+
 
 class GroqCoolingDown(Exception):
     pass
@@ -19,7 +21,7 @@ class Primary:
         self.cooldown_lock = Lock()
 
     def generate(self, agent, prompt, payload, schema):
-        model = os.getenv(f"GROQ_MODEL_{agent.upper()}") or os.environ["GROQ_MODEL"]
+        model = os.getenv(f"GROQ_MODEL_{agent.upper()}") or os.getenv("GROQ_MODEL") or GROQ_MODEL
         with self.cooldown_lock:
             if time.monotonic() < self.cooldowns.get(model, 0):
                 raise GroqCoolingDown()
