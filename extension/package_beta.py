@@ -21,6 +21,7 @@ CLIENT_FILES = (
     'popup.css', 'popup.html', 'popup.js', 'service_worker.js', 'badge/claim-badge.js',
     'fonts/qwigley-LICENSE.txt', 'fonts/qwigley-latin-400-normal.woff2',
     'icons/aperture-16.png', 'icons/aperture-32.png', 'icons/aperture-48.png', 'icons/aperture-128.png',
+    'icons/google-g.png',
 )
 
 
