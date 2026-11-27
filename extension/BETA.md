@@ -1,4 +1,4 @@
-# ClaimMesh private beta
+# ClaimMesh Beta
 
 The ZIP contains the Chrome client and the Supabase publishable key. Testers can inspect the client code. The fact-checking pipeline, provider secrets, and Google OAuth client secret stay outside the archive.
 
@@ -15,7 +15,7 @@ The ZIP contains the Chrome client and the Supabase publishable key. Testers can
    python extension/package_beta.py build --origin https://YOUR-DEPLOYED-HOST --auth-origin https://YOUR-PROJECT.supabase.co --auth-key sb_publishable_YOUR_PUBLIC_KEY
    ```
 
-4. Share `sendable_extension_file.zip` privately. The ZIP is ignored by Git and includes installation instructions. Users sign in with Google or create an account with their name, email, and password, then verify their email. The same ZIP works for all testers. A build without `--origin` creates a preview with checks disabled.
+4. Copy the live build from `sendable_extension_file.zip` to `web/public/claimmesh-beta.zip` when publishing an extension update to the website. The ZIP includes installation instructions. Users sign in with Google or create an account with their name, email, and password, then verify their email. A build without `--origin` creates a preview with checks disabled.
 
 The backend validates the Supabase session on each check and rejects unverified users and addresses on the bundled [disposable domain list](https://github.com/disposable-email-domains/disposable-email-domains). Verification confirms access to the mailbox. The name is user-entered and the list covers known disposable domains.
 

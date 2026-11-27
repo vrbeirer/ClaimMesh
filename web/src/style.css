@@ -226,7 +226,7 @@ textarea[data-slot=textarea] { resize: vertical; }
   background: linear-gradient(145deg, color-mix(in srgb, var(--evidence-tint) 16%, var(--card-surface)), color-mix(in srgb, var(--evidence-tint) 53%, var(--card-surface)));
   box-shadow: inset 0 1px 0 #ffffffd0, inset 0 -1px 2px #1a1a1a45, 0 5px 11px color-mix(in srgb, var(--evidence-tint) 36%, transparent); }
 .evidence-key dd { color: var(--charcoal); margin-top: 7px; max-width: 32ch; }
-.extension-contact {
+.extension-beta {
   display: grid;
   justify-items: center;
   gap: 24px;
@@ -237,7 +237,7 @@ textarea[data-slot=textarea] { resize: vertical; }
   background: var(--card-surface);
   text-align: center;
 }
-.extension-contact h2 {
+.extension-beta h2 {
   max-width: 26ch;
   font-size: 2.25rem;
   line-height: 2.5rem;
@@ -245,7 +245,13 @@ textarea[data-slot=textarea] { resize: vertical; }
   letter-spacing: -.035em;
   text-wrap: balance;
 }
-.extension-contact .extension-contact-link {
+.extension-beta-actions {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  width: min(100%, 32rem);
+}
+.extension-beta .extension-download {
   min-height: 44px;
   padding: 8px 24px;
   border-color: var(--ink);
@@ -255,11 +261,48 @@ textarea[data-slot=textarea] { resize: vertical; }
   line-height: 1.5rem;
   font-weight: 600;
 }
-.extension-contact .extension-contact-link:hover { color: var(--ink); background: var(--card-surface); }
-.extension-contact .extension-contact-link:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
-.extension-contact .extension-contact-link:active { transform: scale(.98); }
+.extension-beta .extension-download:hover { color: var(--ink); background: var(--card-surface); }
+.extension-beta .extension-download:active { transform: scale(.98); }
+.extension-guide { width: 100%; }
+.extension-guide summary {
+  display: flex;
+  width: fit-content;
+  min-height: 44px;
+  padding-inline: 12px;
+  align-items: center;
+  gap: 8px;
+  margin-inline: auto;
+  color: var(--ink);
+  font-weight: 600;
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+.extension-guide summary::-webkit-details-marker { display: none; }
+.extension-guide summary:hover { text-decoration: underline; }
+.extension-guide[open] summary svg { rotate: 180deg; }
+.extension-guide ol {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 16px 16px 16px 40px;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  color: var(--charcoal);
+  list-style: decimal;
+  text-align: start;
+}
+.extension-guide ol strong { color: var(--ink); }
+.extension-guide code { font-size: .875em; overflow-wrap: anywhere; }
+.extension-download:focus-visible, .extension-guide summary:focus-visible, .footer-icon:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
 .footer { border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
   gap: 0 18px; padding-block: 12px; min-height: 69px; color: var(--charcoal); font-size: 14px; }
+.footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.footer a.footer-icon { width: 44px; justify-content: center; border-radius: 8px; }
+.footer a.footer-icon:hover { background: var(--card-surface); color: var(--ink); }
+.footer-links a:last-child { margin-inline-start: 8px; }
 @media (max-width: 900px) {
   .shell { width: calc(100% - 56px); }
   .hero { min-height: 312px; }
@@ -284,13 +327,13 @@ textarea[data-slot=textarea] { resize: vertical; }
   .evidence { padding-top: 32px; }
   .evidence-key { grid-template-columns: 1fr; margin-top: 18px; }
   .evidence-key dt { display: flex; align-items: center; gap: 11px; }
-  .extension-contact { padding: 32px 16px; margin-bottom: 32px; }
-  .extension-contact h2 { font-size: 1.5rem; line-height: 2rem; }
+  .extension-beta { padding: 32px 16px; margin-bottom: 32px; }
+  .extension-beta h2 { font-size: 1.5rem; line-height: 2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .highlighted-text::before { transition: none; transform: none; }
   .result-pane[data-verdict-pulse]::after { animation: none; }
   .case-folder-avatar, .case-folder-front, .case-folder-caption { transition: none; }
-  .extension-contact .extension-contact-link { transition: none; }
-  .extension-contact .extension-contact-link:active { transform: none; }
+  .extension-beta .extension-download { transition: none; }
+  .extension-beta .extension-download:active { transform: none; }
 }

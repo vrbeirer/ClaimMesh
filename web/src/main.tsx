@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ArrowDown, ArrowRight, ArrowUpRight, Aperture, ChevronDown, CircleCheck, CircleHelp, CircleX, Link2 } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUpRight, Aperture, ChevronDown, CircleCheck, CircleHelp, CircleX, Download, Link2, Linkedin, Mail } from 'lucide-react'
 import Lenis from 'lenis'
 import gsap from 'gsap'
 import { ScrollTrigger } from 'gsap/ScrollTrigger'
@@ -30,16 +30,16 @@ type Claim = {
 const labels = { verified: 'Verified', false: 'False', unverified: 'Unverified' }
 const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').trim().replace(/\/+$/, '')
 const examples = [
-  ['Apollo 11', 'The first crewed Moon landing occurred in 1969.'],
-  ['Tokyo 1964', 'Japan hosted the 1964 Summer Olympics.'],
-  ['Planetary order', 'Venus is the second planet from the Sun.'],
-  ['Earth and Moon', 'The Moon is larger than Earth.'],
-  ['Ocean size', 'The Pacific Ocean is smaller than the Mediterranean Sea.'],
-  ['Australian capital', 'Canberra is the capital of Australia.'],
-  ['Carbon dioxide', 'Carbon dioxide contains three carbon atoms per molecule.'],
-  ['Unpublished survey', 'An unpublished survey in my apartment yesterday found exactly 37 teaspoons.'],
-  ['Sealed envelope', 'My sealed envelope currently contains exactly 17 green dots.'],
-  ['Opinion-only post', 'I like quiet mornings more than busy evenings.'],
+  ['India’s Moon landing', 'I still remember watching the landing live. Chandrayaan-3 touched down near the Moon’s south pole on August 23, 2023, and made India the fourth country to soft-land on the Moon.'],
+  ['EU laptop charging rules', 'Quick heads-up for anyone shopping for a laptop in Europe: the EU’s USB-C charging rules started applying to new laptops in December 2024, on the same date as phones.'],
+  ['Webb’s first images', 'Rewatching NASA’s July 2022 livestream. The James Webb Space Telescope launched in December 2021, and NASA released its first full-color image set on July 12, 2022.'],
+  ['Women’s World Cup final', 'Still thinking about that final in Sydney. Spain beat England 1–0 in 2023 to win its first Women’s World Cup.'],
+  ['iPhone 15 charging', 'Packing for a trip was simpler after switching to the iPhone 15. Apple replaced Lightning with USB-C on the standard iPhone 15 and iPhone 15 Plus.'],
+  ['Paris Olympic ceremony', 'Seeing the athletes arrive by boat was my favorite part of Paris 2024. The opening ceremony took place along the Seine instead of inside a stadium.'],
+  ['2024 solar eclipse', 'Saw a post saying every U.S. state got to see the Sun completely covered during the April 8, 2024 eclipse. Is that what happened?'],
+  ['Ever Given canal blockage', 'I keep seeing the Suez incident described as an overnight delay. The Ever Given blocked the canal for about six days in March 2021 before it was freed.'],
+  ['Internal support pilot', 'We tried an AI triage tool on our support team. Our internal dashboard showed a 38% drop in median first-response time over two weeks. We haven’t published the dashboard or the underlying data.'],
+  ['Remote work opinion', 'I’d rather do deep work at home and save office days for design reviews. A quiet afternoon beats an open office for me.'],
 ]
 const steps = [
   ['Extract', 'Find the factual claims in the post.'],
@@ -242,14 +242,38 @@ function App() {
           <div className="evidence-false"><dt><span className="evidence-icon"><CircleX size={20} aria-hidden="true" /></span><span>False</span></dt><dd>The cited evidence contradicts the claim.</dd></div>
         </dl>
       </section>
-      <section className="extension-contact" aria-labelledby="extension-contact-title">
-        <h2 id="extension-contact-title">Want to try the ClaimMesh browser extension for free?</h2>
-        <Button asChild variant="outline" className="extension-contact-link">
-          <a href="mailto:pranavp4.work@gmail.com?subject=ClaimMesh%20extension%20access">Contact</a>
-        </Button>
+      <section className="extension-beta" aria-labelledby="extension-beta-title">
+        <h2 id="extension-beta-title">Try ClaimMesh Beta in Chrome</h2>
+        <div className="extension-beta-actions">
+          <Button asChild variant="outline" className="extension-download">
+            <a href="/claimmesh-beta.zip" download="ClaimMesh Beta.zip">
+              <Download size={18} aria-hidden="true" /> Download ClaimMesh Beta
+            </a>
+          </Button>
+          <details className="extension-guide">
+            <summary>How to use extension <ChevronDown size={16} aria-hidden="true" /></summary>
+            <ol>
+              <li>Download and extract the ZIP.</li>
+              <li>In Chrome, open <code>chrome://extensions</code> and turn on <strong>Developer mode</strong>.</li>
+              <li>Click <strong>Load unpacked</strong> and choose the extracted <strong>ClaimMesh</strong> folder.</li>
+              <li>Sign in from the extension, then refresh LinkedIn or X and select <strong>Check with ClaimMesh</strong> on a post.</li>
+            </ol>
+          </details>
+        </div>
       </section>
     </main>
-    <footer className="shell footer"><p>Designed and developed by Pranav Patil © 2026. All rights reserved.</p><a href="#checker">Back to checker <ArrowUpRight size={14} aria-hidden="true" /></a></footer>
+    <footer className="shell footer">
+      <p>Designed and developed by Pranav © 2026. All rights reserved.</p>
+      <div className="footer-links">
+        <a className="footer-icon" href="https://www.linkedin.com/in/patil04" aria-label="Pranav on LinkedIn">
+          <Linkedin size={18} aria-hidden="true" />
+        </a>
+        <a className="footer-icon" href="mailto:pranavp4.work@gmail.com" aria-label="Email Pranav">
+          <Mail size={18} aria-hidden="true" />
+        </a>
+        <a href="#checker">Back to checker <ArrowUpRight size={14} aria-hidden="true" /></a>
+      </div>
+    </footer>
   </>
 }
 
