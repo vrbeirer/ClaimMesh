@@ -31,10 +31,12 @@ from app.llm.primary import GroqCoolingDown
 from app.pipeline import create_pipeline
 from app.post_links import resolve_post
 from app.schemas.agents import Source
+from app.work_budget import WorkBudget
 
 CHECK_TIMEOUT = 85
 RESULT_TTL = 300
 MAX_CACHED_RESULTS = 128
+MAX_REQUEST_BYTES = 192 * 1024
 
 
 class CheckRequest(BaseModel):
@@ -83,9 +85,11 @@ def create_app(pipeline_factory=create_pipeline):
         app.state.pipeline = pipeline_factory()
         yield
 
-    app = FastAPI(lifespan=lifespan)
+    app = FastAPI(lifespan=lifespan, max_body_size=MAX_REQUEST_BYTES)
     recent = OrderedDict()
     in_flight = {}
+    check_budget = WorkBudget(concurrent=3, per_minute=12)
+    link_budget = WorkBudget(concurrent=4, per_minute=30)
     origins = []
     extension_origin = os.getenv("EXTENSION_ORIGIN", "")
     web_origins = os.getenv("WEB_ORIGIN", "").split(",")
@@ -110,6 +114,11 @@ def create_app(pipeline_factory=create_pipeline):
         raise HTTPException(status_code=status_code, detail=message) from None
 
     def run_check(body: CheckRequest, stop, progress):
+        # A cancelled HTTP request can leave a blocking provider call in progress.
+        with check_budget.slot():
+            return run_pipeline(body, stop, progress)
+
+    def run_pipeline(body: CheckRequest, stop, progress):
         try:
             initial = {"raw_text": body.text}
             extracted, claims = progress[0]
@@ -230,7 +239,7 @@ def create_app(pipeline_factory=create_pipeline):
     @app.post("/resolve-post", response_model=CheckRequest)
     def read_post(body: PostLink):
         try:
-            return CheckRequest.model_validate(resolve_post(str(body.url)))
+            return CheckRequest.model_validate(resolve_post(str(body.url), slot=link_budget.slot))
         except (requests.RequestException, LookupError):
             raise HTTPException(422, "This post’s text isn’t available from the link. Paste the post text instead.") from None
         except ValueError as exc:

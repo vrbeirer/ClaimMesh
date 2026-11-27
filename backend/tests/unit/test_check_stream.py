@@ -13,6 +13,15 @@ from app.main import create_app
 from app.schemas.agents import Critique, Extraction, Research, Verdict
 
 
+def test_request_body_cap_is_enforced_before_the_pipeline():
+    pipeline = Mock()
+    with TestClient(create_app(lambda: pipeline)) as client:
+        response = client.post("/api/check", content=iter([b" " * main.MAX_REQUEST_BYTES, b" "]),
+                               headers={"Content-Type": "application/json"})
+    assert response.status_code == 413
+    pipeline.stream.assert_not_called()
+
+
 def test_streamed_check_preserves_the_normal_verdict_contract():
     pipeline = Mock()
     pipeline.stream.side_effect = lambda *args, **kwargs: (state for state in [{"final_output": []}])

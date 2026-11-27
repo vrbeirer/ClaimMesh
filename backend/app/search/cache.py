@@ -1,13 +1,14 @@
 import hashlib
 
 import chromadb
+from chromadb.config import Settings
 
 from app.schemas.agents import Research
 
 
 class EvidenceCache:
     def __init__(self, path):
-        client = chromadb.PersistentClient(path=str(path))
+        client = chromadb.RustClient(path=str(path), settings=Settings(anonymized_telemetry=False))
         self.collection = client.get_or_create_collection("claim_evidence",
                                                            metadata={"hnsw:space": "cosine"})
 

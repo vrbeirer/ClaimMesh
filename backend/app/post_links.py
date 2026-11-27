@@ -1,4 +1,6 @@
+import json
 import re
+from contextlib import nullcontext
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
@@ -6,6 +8,7 @@ import requests
 
 
 LINKEDIN_HOSTS = {"linkedin.com", "www.linkedin.com"}
+MAX_POST_RESPONSE_BYTES = 2 * 1024 * 1024
 LINKEDIN_POST_PATH = re.compile(
     r"/(?:posts/[\w%-]+[_-](?:activity|share|ugcPost)-[0-9]{1,25}(?:-[\w%-]+)?"
     r"|feed/update/urn:li:(?:activity|share|ugcPost):[0-9]{1,25})/?",
@@ -46,10 +49,11 @@ def parse_https_link(url):
     return parsed
 
 
-def expand_linkedin_short_link(path):
+def expand_linkedin_short_link(path, slot):
     if not re.fullmatch(r"/(?:p/)?[A-Za-z0-9_-]{1,64}/?", path):
         raise ValueError("Use a LinkedIn short link that points directly to a post.")
-    with requests.get(f"https://lnkd.in{path}", timeout=(4, 8), allow_redirects=False, stream=True) as response:
+    with slot(), requests.get(f"https://lnkd.in{path}", timeout=(4, 8),
+                              allow_redirects=False, stream=True) as response:
         target = response.headers.get("Location")
         if not response.is_redirect or not target:
             raise LookupError
@@ -59,10 +63,22 @@ def expand_linkedin_short_link(path):
     return parsed
 
 
-def resolve_post(url):
+def read_post_response(url, slot, *, params=None):
+    with slot(), requests.get(url, params=params, timeout=(4, 8), allow_redirects=False, stream=True) as response:
+        if response.status_code != 200:
+            raise LookupError
+        body = bytearray()
+        for chunk in response.iter_content(chunk_size=65536):
+            if len(body) + len(chunk) > MAX_POST_RESPONSE_BYTES:
+                raise LookupError
+            body.extend(chunk)
+        return body
+
+
+def resolve_post(url, *, slot=nullcontext):
     parsed = parse_https_link(url)
     if parsed.hostname == "lnkd.in":
-        parsed = expand_linkedin_short_link(parsed.path)
+        parsed = expand_linkedin_short_link(parsed.path, slot)
     host = parsed.hostname
     embed = EmbedText()
     if host in {"x.com", "www.x.com", "twitter.com", "www.twitter.com"}:
@@ -70,13 +86,12 @@ def resolve_post(url):
         if not match:
             raise ValueError("Use a direct link to an X post.")
         canonical = f"https://x.com/{match[1]}/status/{match[2]}"
-        response = requests.get("https://publish.x.com/oembed",
-                                params={"url": canonical, "omit_script": "true", "hide_thread": "true"},
-                                timeout=(4, 8), allow_redirects=False)
-        if response.status_code != 200:
-            raise LookupError
+        body = read_post_response(
+            "https://publish.x.com/oembed", slot,
+            params={"url": canonical, "omit_script": "true", "hide_thread": "true"},
+        )
         try:
-            markup = response.json().get("html")
+            markup = json.loads(body).get("html")
         except (ValueError, AttributeError):
             raise LookupError from None
         if not isinstance(markup, str):
@@ -88,10 +103,7 @@ def resolve_post(url):
         if not LINKEDIN_POST_PATH.fullmatch(parsed.path):
             raise ValueError("Use a direct link to a LinkedIn post.")
         canonical = f"https://www.linkedin.com{parsed.path}"
-        response = requests.get(canonical, timeout=(4, 8), allow_redirects=False)
-        if response.status_code != 200:
-            raise LookupError
-        embed.feed(response.text)
+        embed.feed(read_post_response(canonical, slot).decode("utf-8", errors="replace"))
         text = re.sub(r"\s*\|\s*[\d,]+\s+comments? on LinkedIn\s*$", "", embed.description).strip()
         if text.casefold().startswith(("sign in", "join linkedin", "view ")):
             raise LookupError
