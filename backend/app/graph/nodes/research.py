@@ -14,15 +14,26 @@ class SearchPlan(BaseModel):
     query: str = Field(min_length=1, max_length=400)
 
 
-def allowed_query(query, post):
-    if len(query) > 400 or not re.fullmatch(r"[\w '’\".,?!()\-–]+", query):
-        return False
-    terms = set(re.findall(r"\w+", query.casefold()))
-    return bool(terms) and terms.issubset(re.findall(r"\w+", post.casefold()))
+def submitted_query(text, submitted_words):
+    # Use the submission's spelling and casing. Search operators and arbitrary URLs
+    # cannot be assembled by passing model-controlled punctuation through to search.
+    words = []
+    size = 0
+    for term in re.findall(r"[^\W_]+", text):
+        word = submitted_words.get(term.casefold())
+        if word is None:
+            continue
+        if size + len(word) > 400:
+            break
+        words.append(word)
+        size += len(word) + 1
+    return " ".join(words)
 
 
 def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previous, scope, post):
     logger = logging.getLogger(__name__)
+    submitted_words = {word.casefold(): word for word in re.findall(r"[^\W_]+", post)}
+    alternate = submitted_query(claim, submitted_words) if not retry else ""
     lookup = claim
     cached = None
     if not retry:
@@ -49,11 +60,15 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
         if retry and previous and plan.reuse_existing:
             logger.info("retry=%d reused_sources=%d", retry, len(previous))
             return Research(evidence=[])
-        if not allowed_query(plan.query, post):
+        if not re.fullmatch(r"[\w '’\".,?!()\-–]+", plan.query):
+            logger.info("tool=public_search authorization=denied approval=not_applicable outcome=query_outside_submission")
+            return Research(evidence=[])
+        query = submitted_query(plan.query, submitted_words) or alternate
+        if not query:
             logger.info("tool=public_search authorization=denied approval=not_applicable outcome=query_outside_submission")
             return Research(evidence=[])
         if retry:
-            lookup = f"{claim}\n{plan.query}"
+            lookup = f"{claim}\n{query}"
             cached = cache.lookup(scope, lookup, exact=True)
     logger.info("retry=%d cache=%s cached_sources=%d", retry,
                 "hit" if cached else "miss", len(cached[1].evidence) if cached else 0)
@@ -61,9 +76,8 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
     if cached and cached[0] in {"ddgs", "duckduckgo"}:
         return Research(evidence=[item for item in cached[1].evidence if (item.url, item.snippet) not in known])
 
-    alternate = claim if not retry and allowed_query(claim, post) else None
     logger.info("tool=ddgs authorization=allowed approval=not_applicable outcome=started")
-    items = [item for item in ddgs_search(plan.query, alternate) if (item.url, item.snippet) not in known]
+    items = [item for item in ddgs_search(query, alternate or None) if (item.url, item.snippet) not in known]
     logger.info("tool=ddgs outcome=%s", "evidence" if items else "no_evidence")
     if items:
         result = Research(evidence=items)
@@ -77,7 +91,7 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
     if not items:
         try:
             logger.info("tool=tavily authorization=allowed approval=not_applicable outcome=started")
-            rows = [item for item in tavily.search(plan.query) if (item.url, item.snippet) not in known]
+            rows = [item for item in tavily.search(query) if (item.url, item.snippet) not in known]
         except (requests.RequestException, ValueError, KeyError):
             logger.warning("tool=tavily outcome=unavailable")
             rows = []

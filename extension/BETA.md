@@ -8,6 +8,15 @@ The ZIP contains the Chrome client and the Supabase publishable key. Testers can
    <p>Your ClaimMesh verification code is <strong>{{ .Token }}</strong>.</p>
    ```
 
+   In **Authentication → Email Templates → Reset password**, set the reset email to include the one-time code:
+
+   ```html
+   <p>Your ClaimMesh password reset code is <strong>{{ .Token }}</strong>.</p>
+   <p>If you did not request a reset, you can ignore this email.</p>
+   ```
+
+   Test confirmation and recovery delivery to an approved external test mailbox. The built-in SMTP service is restricted to team addresses.
+
 2. In Google Cloud, create a Web OAuth client with `https://YOUR-PROJECT.supabase.co/auth/v1/callback` as an authorized redirect URI. In Supabase, open **Authentication → Sign In / Providers → Google**, enter the web client ID and secret, and enable the provider. Add the exact extension URL `https://ojljdangibkkjfmdjkabjnhpngefhkjj.chromiumapp.org/supabase` under **URL Configuration → Redirect URLs** and set the Site URL to the live ClaimMesh site. If the Google app is in testing mode, add testers in Google Cloud. The extension offers email sign-in while the Google provider is disabled. [Supabase Google setup](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) · [Redirect URL setup](https://supabase.com/docs/guides/auth/redirect-urls)
 3. Set `CLAIMMESH_SUPABASE_URL` and `CLAIMMESH_SUPABASE_PUBLISHABLE_KEY` on the hosted ClaimMesh backend. Set the same variables in your local shell or supply the corresponding build options.
 

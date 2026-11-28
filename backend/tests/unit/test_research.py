@@ -78,6 +78,17 @@ def test_no_evidence_when_secondary_times_out():
     cache.save.assert_not_called()
 
 
+def test_first_search_uses_original_words_even_when_planner_adds_search_terms():
+    cache, tavily, fallback = Mock(), Mock(), Mock(return_value=[ITEM])
+    cache.lookup.return_value = None
+    result = research(Mock(return_value=SearchPlan(query="NASA venus second planet solar system")),
+                      cache, tavily, fallback, "Venus is the second planet from the Sun.", 0, "", [],
+                      SCOPE, "Venus is the second planet from the Sun.")
+    assert result.evidence == [ITEM]
+    fallback.assert_called_once_with("Venus second planet", "Venus is the second planet from the Sun")
+    tavily.search.assert_not_called()
+
+
 def test_caps_survive_reopening(tmp_path):
     path = tmp_path / "usage.sqlite3"
     first = Tavily(path, "test", lifetime_tokens=9000)

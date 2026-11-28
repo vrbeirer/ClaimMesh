@@ -5,10 +5,13 @@ const password = element("password");
 const name = element("name");
 const verifyAddress = element("verify-address");
 const emailCode = element("email-code");
+const resetPassword = element("reset-password");
 const auth = globalThis.claimMeshAuth;
 const origin = globalThis.claimMeshBetaOrigin;
 let creating = false;
 let busy = false;
+let recovering = false;
+let recoveryToken;
 
 function show(section) {
   for (const id of ["signed-out", "verify-email", "signed-in"]) element(id).hidden = id !== section;
@@ -39,6 +42,8 @@ function setMode(value) {
     : "Use your account to check posts with ClaimMesh.";
   element("submit-credentials").textContent = value ? "Create account" : "Sign in";
   element("switch-mode").textContent = value ? "Back to sign in" : "Create an account";
+  element("forgot-password").hidden = value;
+  element("show-verification").hidden = !value;
 }
 
 async function task(action, pending = "Working…") {
@@ -51,12 +56,13 @@ async function task(action, pending = "Working…") {
     setStatus(await action());
   } catch (error) {
     const messages = {
-      invalid_credentials: "That email and password did not match.",
+      invalid_credentials: "That email and password did not match. Use Forgot password or continue with Google if you signed up with Google.",
       otp_expired: "That code is invalid or expired. Request a new code.",
       weak_password: "Choose a stronger password and try again.",
       over_email_send_rate_limit: "Wait a moment before requesting another email.",
       email_address_invalid: "Enter a valid email address.",
-      email_address_not_authorized: "Verification email is unavailable for this address.",
+      email_address_not_authorized: "ClaimMesh can’t send account email to this address right now. Try Google sign-in or contact support.",
+      same_password: "Choose a password different from your current password.",
       unexpected_failure: "The sign-in service couldn’t complete the request. Try again in a moment.",
     };
     const message = error.name === "TypeError" || error.name === "TimeoutError"
@@ -66,9 +72,11 @@ async function task(action, pending = "Working…") {
     setStatus(message, true);
   } finally {
     password.value = "";
+    resetPassword.value = "";
     setPasswordVisible(false);
     busy = false;
     buttons.forEach(button => { button.disabled = false; });
+    element("resend").disabled = Boolean(recoveryToken);
   }
 }
 
@@ -92,11 +100,26 @@ async function complete(data) {
   element("success-heading").focus();
 }
 
-function verify(address) {
+function verify(address, recovery = false) {
+  recovering = recovery;
+  recoveryToken = undefined;
   verifyAddress.value = address;
+  verifyAddress.readOnly = false;
   emailCode.value = "";
+  emailCode.disabled = false;
+  element("code-field").hidden = false;
+  resetPassword.disabled = !recovery;
+  resetPassword.required = recovery;
+  element("reset-password-field").hidden = !recovery;
+  element("verify-heading").textContent = recovery ? "Reset password" : "Check your email";
+  element("verify-intro").textContent = recovery
+    ? "Request a reset code, then enter it below with your new password."
+    : "Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.";
+  element("code-label").textContent = recovery ? "Reset code" : "Verification code";
+  element("submit-verification").textContent = recovery ? "Set new password" : "Verify and sign in";
+  element("resend").textContent = recovery ? "Send reset code" : "Resend code";
   show("verify-email");
-  (address ? emailCode : verifyAddress).focus();
+  (recovery && address ? element("resend") : address ? emailCode : verifyAddress).focus();
 }
 
 function base64Url(bytes) {
@@ -140,7 +163,11 @@ element("switch-mode").addEventListener("click", () => {
   (creating ? name : email).focus();
 });
 element("show-verification").addEventListener("click", () => { verify(email.value.trim()); setStatus(); });
+element("forgot-password").addEventListener("click", () => { verify(email.value.trim(), true); setStatus(); });
 element("return-to-sign-in").addEventListener("click", () => {
+  recoveryToken = undefined;
+  emailCode.value = "";
+  resetPassword.value = "";
   email.value = verifyAddress.value.trim();
   setMode(false);
   show("signed-out");
@@ -160,9 +187,10 @@ element("credentials").addEventListener("submit", event => {
     if (creating) {
       const fullName = name.value.trim();
       await eligible(address);
-      await auth.request("signup", { body: { ...credentials, data: { full_name: fullName } } });
+      const data = await auth.request("signup", { body: { ...credentials, data: { full_name: fullName } } });
+      if (data.access_token) return complete(data);
       verify(address);
-      return "Check your inbox for a verification code.";
+      return "If this address needs verification, check your inbox or spam. Already registered? Go back to sign in or reset your password.";
     }
     try {
       await complete(await auth.request("token?grant_type=password", { body: credentials }));
@@ -179,6 +207,31 @@ element("verification").addEventListener("submit", event => {
   void task(async () => {
     const address = verifyAddress.value.trim();
     await eligible(address);
+    if (recovering) {
+      if (!recoveryToken) {
+        const data = await auth.request("verify", { body: { email: address, token: emailCode.value, type: "recovery" } });
+        if (!data.access_token) throw new Error("Couldn’t verify the reset code. Request a new code.");
+        recoveryToken = data.access_token;
+        verifyAddress.readOnly = true;
+        emailCode.value = "";
+        emailCode.disabled = true;
+        element("code-field").hidden = true;
+      }
+      try {
+        await auth.request("user", { method: "PUT", token: recoveryToken, body: { password: resetPassword.value } });
+      } catch (error) {
+        if (error.status === 401 || error.code === "session_not_found") verify(address, true);
+        throw error;
+      }
+      const token = recoveryToken;
+      recoveryToken = undefined;
+      await auth.request("logout?scope=local", { token }).catch(() => {});
+      email.value = address;
+      setMode(false);
+      show("signed-out");
+      password.focus();
+      return "Password updated. Sign in with your new password.";
+    }
     const data = await auth.request("verify", { body: { email: address, token: emailCode.value, type: "email" } });
     await complete(data);
     emailCode.value = "";
@@ -190,24 +243,32 @@ element("resend").addEventListener("click", () => {
   void task(async () => {
     const address = verifyAddress.value.trim();
     await eligible(address);
+    if (recovering) {
+      await auth.request("recover", { body: { email: address } });
+      emailCode.focus();
+      return "If a reset code is available for this address, check your inbox and spam.";
+    }
     await auth.request("resend", { body: { email: address, type: "signup" } });
-    return "Check your inbox for a new verification code.";
+    return "If this address still needs verification, check your inbox and spam for a new code.";
   }, "Sending a new code…");
 });
 
 element("sign-out").addEventListener("click", () => void task(async () => {
   await auth.signOut();
+  email.value = await auth.lastEmail();
   setMode(false);
   show("signed-out");
-  email.focus();
+  (email.value ? password : email).focus();
 }, "Signing out…"));
 
 if (origin && globalThis.claimMeshAuthConfig) {
   void task(async () => {
     try {
-      const session = await auth.readSession();
+      const session = await auth.accessToken() ? await auth.readSession() : null;
       if (session) element("signed-in-email").textContent = session.email;
+      else email.value = await auth.lastEmail();
       show(session ? "signed-in" : "signed-out");
+      if (!session && email.value) password.focus();
     } catch {
       show("signed-out");
       throw new Error("Couldn’t load your saved sign-in. Try signing in again.");

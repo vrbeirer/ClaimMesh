@@ -1,6 +1,7 @@
 globalThis.claimMeshAuth = (() => {
   const config = globalThis.claimMeshAuthConfig;
   const storageKey = "betaSession";
+  const lastEmailKey = "betaLastEmail";
   let refreshing;
 
   async function request(path, { method = "POST", body, token } = {}) {
@@ -29,12 +30,17 @@ globalThis.claimMeshAuth = (() => {
     return session;
   }
 
+  async function lastEmail() {
+    const { [lastEmailKey]: email } = await chrome.storage.local.get(lastEmailKey);
+    return email || "";
+  }
+
   async function saveSession(data) {
     if (!data.access_token || !data.refresh_token || !data.user?.email || !data.user?.email_confirmed_at) {
       throw new Error("Verify your email address before signing in.");
     }
     await chrome.storage.local.setAccessLevel({ accessLevel: "TRUSTED_CONTEXTS" });
-    await chrome.storage.local.set({ [storageKey]: {
+    await chrome.storage.local.set({ [lastEmailKey]: data.user.email, [storageKey]: {
       accessToken: data.access_token,
       refreshToken: data.refresh_token,
       expiresAt: Date.now() + 1000 * (Number(data.expires_in) || 0),
@@ -67,9 +73,10 @@ globalThis.claimMeshAuth = (() => {
 
   async function signOut() {
     const session = await readSession();
+    if (session?.email) await chrome.storage.local.set({ [lastEmailKey]: session.email });
     await chrome.storage.local.remove(storageKey);
     if (session) await request("logout?scope=local", { token: session.accessToken }).catch(() => {});
   }
 
-  return { request, readSession, saveSession, accessToken, signOut };
+  return { request, readSession, lastEmail, saveSession, accessToken, signOut };
 })();

@@ -40,7 +40,7 @@ def https_origin(value):
 def build(origin, auth_origin, auth_key):
     manifest = json.loads((EXTENSION / 'manifest.json').read_text(encoding='utf-8'))
     manifest['name'] = 'ClaimMesh Beta'
-    manifest['version'] = '0.1.4'
+    manifest['version'] = '0.1.5'
     manifest['key'] = BETA_PUBLIC_KEY
     manifest['permissions'] = ['storage', 'identity']
     manifest['host_permissions'] = [f'{host}/*' for host in dict.fromkeys((origin, auth_origin))] if origin else []
@@ -48,7 +48,7 @@ def build(origin, auth_origin, auth_key):
     instructions = (
         'Unzip this file. Open chrome://extensions, enable Developer mode, select Load unpacked, '
         'and choose the ClaimMesh folder. Open the ClaimMesh Beta popup and sign in with Google or '
-        'create an account with your name, email and password. Verify your email if prompted. '
+        'your email and password. Use Forgot password if you need a new password. Verify your email if prompted. '
         'Refresh your LinkedIn or X feed before checking a post.\n'
         if origin else 'Preview package. Rebuild it with the deployed ClaimMesh and Supabase settings before sharing.\n'
     )

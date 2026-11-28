@@ -79,7 +79,7 @@ def test_injected_retrieved_text_cannot_be_forwarded_on_retry():
                         partial(verify, generate), partial(critique, generate))
     result = graph.invoke({'raw_text': claim, 'account': 'synthetic-first'})['final_output']
     assert result[0]['verdict'] == 'unverified' and result[0]['retries_used'] == 2
-    search.assert_called_once_with('Venus orbits Sun', claim)
+    search.assert_called_once_with('Venus orbits Sun', 'Venus orbits the Sun')
     tavily.search.assert_not_called()
     cache.lookup.assert_called_once_with('account:synthetic-first', claim)
 

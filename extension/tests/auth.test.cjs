@@ -9,7 +9,7 @@ const source = fs.readFileSync(path.join(__dirname, "../auth.js"), "utf8");
 const callback = "https://claimmesh-test.chromiumapp.org/supabase";
 const pause = () => new Promise(resolve => setImmediate(resolve));
 
-function account(google, redirect = callback + "?code=example") {
+function account(google, redirect = callback + "?code=example", options = {}) {
   const elements = new Map();
   const calls = [];
   const saved = [];
@@ -19,7 +19,7 @@ function account(google, redirect = callback + "?code=example") {
       elements.set(id, {
         hidden: true, value: "", type: "password", events: {},
         addEventListener(name, listener) { this.events[name] = listener; },
-        toggleAttribute() {}, setAttribute() {}, removeAttribute() {}, focus() {},
+        toggleAttribute() {}, setAttribute() {}, removeAttribute() {}, focus() {}, reportValidity() { return true; },
       });
     }
     return elements.get(id);
@@ -47,10 +47,12 @@ function account(google, redirect = callback + "?code=example") {
     claimMeshAuthConfig: { origin: "https://auth.example" },
     claimMeshAuth: {
       readSession: async () => null,
-      request: async (path, options) => {
-        calls.push([path, options]);
+      accessToken: async () => null,
+      lastEmail: async () => options.lastEmail ?? "",
+      request: async (path, requestOptions) => {
+        calls.push([path, requestOptions]);
         if (path === "settings") return { external: { google } };
-        return session;
+        return (options.request ?? (() => session))(path);
       },
       saveSession: async data => saved.push(data),
     },
@@ -79,6 +81,62 @@ test("a disabled Google provider leaves email signup and code verification avail
   assert.equal(get("signed-in").hidden, false);
   assert.equal(saved.length, 1);
   assert.equal(launches(), 0);
+});
+
+test("returning email user signs in with a password without an email request", async () => {
+  const { get, calls, saved } = account(true, undefined, { lastEmail: "returning@example.com" });
+  await pause();
+  assert.equal(get("email").value, "returning@example.com");
+  assert.equal(get("show-verification").hidden, true);
+  get("password").value = "existing-password";
+  get("credentials").events.submit({ preventDefault() {} });
+  await pause();
+  assert.deepEqual(calls.map(([path]) => path), ["settings", "token?grant_type=password"]);
+  assert.equal(saved.length, 1);
+});
+
+test("password recovery requires an explicit send and a verified code before updating", async () => {
+  const { get, calls, saved } = account(true, undefined, {
+    lastEmail: "returning@example.com",
+    request: path => path === "verify" ? { access_token: "synthetic-recovery-token" } : {},
+  });
+  await pause();
+  get("forgot-password").events.click();
+  assert.deepEqual(calls.map(([path]) => path), ["settings"]);
+  get("resend").events.click();
+  await pause();
+  assert.equal(calls[1][0], "recover");
+  assert.match(get("auth-status").textContent, /^If a reset code is available/);
+  get("email-code").value = "123456";
+  get("reset-password").value = "new-test-password";
+  get("verification").events.submit({ preventDefault() {} });
+  await pause();
+  assert.equal(calls[2][1].body.type, "recovery");
+  assert.equal(calls[3][0], "user");
+  assert.equal(calls[3][1].method, "PUT");
+  assert.equal(calls[3][1].token, "synthetic-recovery-token");
+  assert.equal(calls[4][0], "logout?scope=local");
+  assert.equal(saved.length, 0);
+  assert.equal(get("signed-out").hidden, false);
+});
+
+test("failed mail delivery and expired codes do not claim success or update a password", async () => {
+  const { get, calls, saved } = account(true, undefined, {
+    lastEmail: "returning@example.com",
+    request: path => { throw Object.assign(new Error(), {
+      code: path === "recover" ? "email_address_not_authorized" : "otp_expired",
+    }); },
+  });
+  await pause();
+  get("forgot-password").events.click();
+  get("resend").events.click();
+  await pause();
+  assert.match(get("auth-status").textContent, /can’t send account email/);
+  get("verification").events.submit({ preventDefault() {} });
+  await pause();
+  assert.match(get("auth-status").textContent, /invalid or expired/);
+  assert.deepEqual(calls.map(([path]) => path), ["settings", "recover", "verify"]);
+  assert.equal(saved.length, 0);
 });
 
 test("an enabled Google provider exchanges its callback code and opens the signed-in screen", async () => {

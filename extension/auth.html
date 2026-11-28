@@ -51,23 +51,29 @@
         </form>
         <div class="account-actions">
           <button type="button" id="switch-mode" class="text-action">Create an account</button>
-          <button type="button" id="show-verification" class="text-action">Enter a verification code</button>
+          <button type="button" id="forgot-password" class="text-action">Forgot password?</button>
+          <button type="button" id="show-verification" class="text-action" hidden>Enter a verification code</button>
         </div>
       </section>
 
       <section id="verify-email" aria-labelledby="verify-heading" hidden>
         <h1 id="verify-heading">Check your email</h1>
-        <p class="intro">Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.</p>
+        <p id="verify-intro" class="intro">Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.</p>
         <form id="verification">
           <div class="field">
             <label for="verify-address">Email address</label>
             <input id="verify-address" type="email" required maxlength="254" autocomplete="email">
           </div>
-          <div class="field">
-            <label for="email-code">Verification code</label>
+          <div class="field" id="code-field">
+            <label for="email-code" id="code-label">Verification code</label>
             <input id="email-code" required pattern="[0-9]{6,10}" maxlength="10" inputmode="numeric" autocomplete="one-time-code">
           </div>
-          <button class="primary full-width" type="submit">Verify and sign in</button>
+          <div class="field" id="reset-password-field" hidden>
+            <label for="reset-password">New password</label>
+            <input id="reset-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" disabled aria-describedby="reset-password-hint">
+            <p id="reset-password-hint" class="hint">Use at least 8 characters.</p>
+          </div>
+          <button class="primary full-width" id="submit-verification" type="submit">Verify and sign in</button>
         </form>
         <div class="account-actions">
           <button type="button" id="resend" class="text-action">Resend code</button>
