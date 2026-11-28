@@ -28,6 +28,8 @@ The ZIP contains the Chrome client and the Supabase publishable key. Testers can
 
 The backend validates the Supabase session on each check and rejects unverified users and addresses on the bundled [disposable domain list](https://github.com/disposable-email-domains/disposable-email-domains). Verification confirms access to the mailbox. The name is user-entered and the list covers known disposable domains.
 
+Returning email users use their password. If they enter valid credentials on the signup form, the extension signs them in to the existing account without requesting another confirmation email. An unconfirmed account still needs verification. Signup responses without a session do not disclose whether an account exists or promise that email was sent.
+
 The extension allows 3 checks per account each UTC hour by default. Set `CLAIMMESH_BETA_CHECKS_PER_HOUR` to change it. Popup and feed checks count toward the same quota. The counters use `beta-usage.sqlite3` under `CHROMA_PATH`. Use one backend instance with a persistent volume to retain quotas across restarts. The web checker uses its existing endpoint.
 
 ## Hosting

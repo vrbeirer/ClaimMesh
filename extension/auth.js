@@ -57,6 +57,8 @@ async function task(action, pending = "Working…") {
   } catch (error) {
     const messages = {
       invalid_credentials: "That email and password did not match. Use Forgot password or continue with Google if you signed up with Google.",
+      user_already_exists: "If you already have an account, go back to sign in or reset your password.",
+      email_exists: "If you already have an account, go back to sign in or reset your password.",
       otp_expired: "That code is invalid or expired. Request a new code.",
       weak_password: "Choose a stronger password and try again.",
       over_email_send_rate_limit: "Wait a moment before requesting another email.",
@@ -114,7 +116,7 @@ function verify(address, recovery = false) {
   element("verify-heading").textContent = recovery ? "Reset password" : "Check your email";
   element("verify-intro").textContent = recovery
     ? "Request a reset code, then enter it below with your new password."
-    : "Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.";
+    : "New accounts use a verification code. If you’ve already verified this email, go back to sign in with your password.";
   element("code-label").textContent = recovery ? "Reset code" : "Verification code";
   element("submit-verification").textContent = recovery ? "Set new password" : "Verify and sign in";
   element("resend").textContent = recovery ? "Send reset code" : "Resend code";
@@ -187,10 +189,24 @@ element("credentials").addEventListener("submit", event => {
     if (creating) {
       const fullName = name.value.trim();
       await eligible(address);
+      let existing;
+      try {
+        existing = await auth.request("token?grant_type=password", { body: credentials });
+      } catch (error) {
+        if (error.code === "email_not_confirmed") {
+          verify(address);
+          return "Your account still needs email verification. Enter your code or request a new one.";
+        }
+        if (error.code !== "invalid_credentials") throw error;
+      }
+      if (existing) {
+        await complete(existing);
+        return "This email already has a ClaimMesh account. You’re signed in.";
+      }
       const data = await auth.request("signup", { body: { ...credentials, data: { full_name: fullName } } });
       if (data.access_token) return complete(data);
       verify(address);
-      return "If this address needs verification, check your inbox or spam. Already registered? Go back to sign in or reset your password.";
+      return "If this address needs verification, check your inbox or spam. If it’s already verified, go back to sign in or reset your password.";
     }
     try {
       await complete(await auth.request("token?grant_type=password", { body: credentials }));
@@ -264,9 +280,10 @@ element("sign-out").addEventListener("click", () => void task(async () => {
 if (origin && globalThis.claimMeshAuthConfig) {
   void task(async () => {
     try {
+      const previousSession = await auth.readSession();
       const session = await auth.accessToken() ? await auth.readSession() : null;
       if (session) element("signed-in-email").textContent = session.email;
-      else email.value = await auth.lastEmail();
+      else email.value = await auth.lastEmail() || previousSession?.email || "";
       show(session ? "signed-in" : "signed-out");
       if (!session && email.value) password.focus();
     } catch {

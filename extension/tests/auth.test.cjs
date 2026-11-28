@@ -62,7 +62,12 @@ function account(google, redirect = callback + "?code=example", options = {}) {
 }
 
 test("a disabled Google provider leaves email signup and code verification available", async () => {
-  const { get, calls, saved, launches } = account(false);
+  const { get, calls, saved, launches } = account(false, undefined, {
+    request: path => {
+      if (path === "token?grant_type=password") throw Object.assign(new Error(), { code: "invalid_credentials" });
+      return { user: { email: "tester@example.com" } };
+    },
+  });
   await pause();
   assert.equal(get("google-option").hidden, true);
   assert.equal(get("signed-out").hidden, false);
@@ -73,14 +78,48 @@ test("a disabled Google provider leaves email signup and code verification avail
   get("credentials").events.submit({ preventDefault() {} });
   await pause();
   assert.equal(get("verify-email").hidden, false);
-  assert.equal(calls[1][0], "signup");
+  assert.equal(calls[1][0], "token?grant_type=password");
+  assert.equal(calls[2][0], "signup");
+  assert.match(get("auth-status").textContent, /^If this address needs verification/);
   get("email-code").value = "123456";
   get("verification").events.submit({ preventDefault() {} });
   await pause();
-  assert.equal(calls[2][0], "verify");
+  assert.equal(calls[3][0], "verify");
   assert.equal(get("signed-in").hidden, false);
   assert.equal(saved.length, 1);
   assert.equal(launches(), 0);
+});
+
+test("valid returning credentials on signup open the same account without sending mail", async () => {
+  const { get, calls, saved } = account(true);
+  await pause();
+  get("switch-mode").events.click();
+  get("name").value = "Unsubmitted Name";
+  get("email").value = "tester@example.com";
+  get("password").value = "existing-password";
+  get("credentials").events.submit({ preventDefault() {} });
+  await pause();
+  assert.deepEqual(calls.map(([path]) => path), ["settings", "token?grant_type=password"]);
+  assert.match(get("auth-status").textContent, /already has a ClaimMesh account/);
+  assert.equal(saved.length, 1);
+  assert.equal(get("signed-in").hidden, false);
+});
+
+test("signup with an unconfirmed password account offers verification without requesting another code", async () => {
+  const { get, calls, saved } = account(true, undefined, {
+    request: () => { throw Object.assign(new Error(), { code: "email_not_confirmed" }); },
+  });
+  await pause();
+  get("switch-mode").events.click();
+  get("name").value = "Test User";
+  get("email").value = "tester@example.com";
+  get("password").value = "existing-password";
+  get("credentials").events.submit({ preventDefault() {} });
+  await pause();
+  assert.deepEqual(calls.map(([path]) => path), ["settings", "token?grant_type=password"]);
+  assert.match(get("auth-status").textContent, /still needs email verification/);
+  assert.equal(get("verify-email").hidden, false);
+  assert.equal(saved.length, 0);
 });
 
 test("returning email user signs in with a password without an email request", async () => {
