@@ -4,30 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ClaimMesh Admin</title>
-  <link rel="stylesheet" href="/admin/assets/admin.css">
-  <script src="/admin/assets/admin.js" defer></script>
+  <link rel="stylesheet" href="/admin/assets/admin.css?v=2">
+  <script src="/admin/assets/admin.js?v=2" defer></script>
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">ClaimMesh <span>Admin</span></div>
-      <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+      <div class="brand"><span class="brand-mark" aria-hidden="true">✳</span> ClaimMesh <span class="brand-area">Private dashboard</span></div>
+      <div class="top-actions" id="top-actions" hidden>
+        <button id="refresh" class="secondary" type="button">Refresh</button>
+        <button id="sign-out" class="secondary" type="button">Sign out</button>
+      </div>
     </div>
   </header>
   <main>
     <section id="signin" class="signin card" aria-labelledby="signin-heading" hidden>
-      <h1 id="signin-heading">Sign in to your dashboard</h1>
+      <span class="brand-mark signin-mark" aria-hidden="true">✳</span>
+      <h1 id="signin-heading">Welcome back.</h1>
       <p>Enter your private dashboard password.</p>
       <form id="signin-form">
         <label for="password">Dashboard password</label>
         <input id="password" type="password" autocomplete="current-password" minlength="16" maxlength="256" required>
+        <div class="password-row"><button id="show-password" class="secondary" type="button" aria-controls="password" aria-pressed="false">Show password</button></div>
         <button type="submit">Unlock dashboard</button>
       </form>
     </section>
     <p id="status" class="status" role="status">Loading dashboard…</p>
     <div id="dashboard" hidden>
-      <div class="heading">
-        <h1>Account activity</h1>
+      <div class="heading hero">
+        <div><p class="eyebrow"><span aria-hidden="true"></span> Production</p><h1>Activity overview</h1><p class="hero-description">See who’s signing in and how they use ClaimMesh.</p></div>
         <div class="control"><label for="period">Date range</label>
           <select id="period">
             <option value="7">Last 7 days</option>
@@ -43,11 +48,33 @@
         <div class="card"><dt>Successful sign-ins</dt><dd id="sign-ins">—</dd><dd class="caption" id="all-sign-ins"></dd></div>
         <div class="card"><dt>Fact-check requests</dt><dd id="checks">—</dd></div>
       </dl>
-      <p id="history-note" class="caption"></p>
+      <div class="insights">
+        <section class="card panel trend" aria-labelledby="trend-heading">
+          <div class="section-heading">
+            <div><h2 id="trend-heading">Daily activity</h2><p class="caption" id="trend-range">Recent activity in UTC</p></div>
+            <div class="segmented" aria-label="Chart metric"><button type="button" data-series="sign_ins" aria-pressed="true">Sign-ins</button><button type="button" data-series="checks" aria-pressed="false">Fact-checks</button></div>
+          </div>
+          <div class="chart-readout"><strong id="trend-value">—</strong><span id="trend-date" class="caption"></span></div>
+          <div id="trend-plot" class="chart" aria-hidden="true"></div>
+          <div class="chart-axis"><span id="trend-first"></span><span id="trend-last"></span></div>
+          <label for="trend-slider" class="sr-only">Select a day on the activity chart</label>
+          <input id="trend-slider" class="chart-slider" type="range" min="0" max="0" value="0" hidden>
+          <p id="trend-empty" class="caption" hidden>No activity recorded for this metric in the chart range.</p>
+        </section>
+        <section class="card panel channels" aria-labelledby="channels-heading">
+          <h2 id="channels-heading">Where checks happen</h2>
+          <p class="caption">Select a source to filter the breakdown.</p>
+          <div id="channel-buttons" class="channel-buttons">
+            <button type="button" data-surface="web" aria-pressed="false"><span>Website</span><strong id="web-total">—</strong><progress id="web-share" max="1" value="0" aria-label="Website share"></progress></button>
+            <button type="button" data-surface="extension" aria-pressed="false"><span>Extension</span><strong id="extension-total">—</strong><progress id="extension-share" max="1" value="0" aria-label="Extension share"></progress></button>
+          </div>
+          <div class="engagement"><p id="engagement" class="caption"></p></div>
+        </section>
+      </div>
       <div class="columns">
         <section class="card panel" aria-labelledby="accounts-heading">
           <div class="section-heading">
-            <h2 id="accounts-heading">Users</h2>
+            <div><h2 id="accounts-heading">Accounts</h2><p class="caption">Select an email to see sign-in history.</p></div>
             <form id="search-form" class="search-form">
               <label class="sr-only" for="search">Search by email</label>
               <input id="search" type="search" placeholder="Search by email" maxlength="254">
@@ -68,8 +95,8 @@
           </nav>
         </section>
         <section class="card panel" aria-labelledby="activity-heading">
-          <h2 id="activity-heading">Fact-check usage</h2>
-          <p id="engagement" class="caption"></p>
+          <div class="section-heading"><h2 id="activity-heading">Fact-check breakdown</h2><button id="clear-surface" class="secondary" type="button" hidden>Show all</button></div>
+          <p id="activity-filter" class="caption">All sources</p>
           <div class="scroll-table">
             <table>
               <thead><tr><th scope="col">Where</th><th scope="col">Input</th><th scope="col">Result</th><th scope="col">Checks</th></tr></thead>
@@ -79,6 +106,7 @@
           <p id="activity-empty" hidden>No fact-check activity recorded in this range.</p>
         </section>
       </div>
+      <p id="history-note" class="caption coverage"></p>
     </div>
   </main>
   <dialog id="timeline" aria-labelledby="timeline-heading">

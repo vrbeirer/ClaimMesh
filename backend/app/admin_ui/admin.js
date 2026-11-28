@@ -2,10 +2,22 @@ const el = id => document.getElementById(id);
 const number = new Intl.NumberFormat();
 const timestamp = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'long' });
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
+const chartDay = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const signin = el('signin');
 const dashboard = el('dashboard');
 const dialog = el('timeline');
 const signOut = el('sign-out');
+const refresh = el('refresh');
+const trendSlider = el('trend-slider');
+const seriesButtons = [...document.querySelectorAll('[data-series]')];
+const surfaceButtons = [...document.querySelectorAll('[data-surface]')];
+const surfaces = { web: 'Website', extension: 'Extension' };
+const sources = { linkedin: 'LinkedIn', twitter: 'X', paste: 'Pasted text' };
+const outcomes = { completed: 'Completed', partial: 'Partial', failed: 'Failed', timeout: 'Timed out', canceled: 'Canceled' };
+let dailyActivity = [];
+let checksByGroup = [];
+let series = 'sign_ins';
+let surface = '';
 let accountPage = 1;
 let timelinePage = 1;
 let selectedAccount;
@@ -48,7 +60,11 @@ function locked() {
     if (field instanceof HTMLInputElement) field.value = '';
   }
   dashboard.hidden = true;
-  signOut.hidden = true;
+  el('top-actions').hidden = true;
+  dailyActivity = [];
+  checksByGroup = [];
+  surface = '';
+  el('trend-plot').replaceChildren();
   signin.hidden = false;
   el('password').focus();
 }
@@ -84,7 +100,11 @@ function renderAccounts({ rows, has_more }) {
       dialog.showModal();
       void loadTimeline();
     });
-    accountCell.append(button, text(account.email_confirmed_at ? 'Email verified' : 'Email unverified', 'div'));
+    const accountDetails = document.createElement('div');
+    const verification = text(account.email_confirmed_at ? 'Verified' : 'Unverified', 'span');
+    verification.className = `verification${account.email_confirmed_at ? ' verified' : ''}`;
+    accountDetails.append(verification);
+    accountCell.append(button, accountDetails);
     const signIns = text(number.format(account.sign_ins));
     signIns.append(text(`${number.format(account.all_sign_ins)} recorded total`, 'div'));
     row.append(accountCell, signIns, timeCell(account.last_sign_in_at), text(number.format(account.checks)));
@@ -96,30 +116,103 @@ function renderAccounts({ rows, has_more }) {
   el('accounts-page').textContent = `Page ${accountPage}`;
 }
 
+function svgElement(tag, attributes) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+  return node;
+}
+
+function selectChartDay(index) {
+  const row = dailyActivity[index];
+  if (!row) return;
+  const value = number.format(row[series]);
+  const date = chartDay.format(new Date(row.date));
+  const label = series === 'sign_ins' ? 'sign-ins' : 'fact-checks';
+  el('trend-value').textContent = value;
+  el('trend-date').textContent = `${label} on ${date} (UTC)`;
+  trendSlider.value = index;
+  trendSlider.setAttribute('aria-valuetext', `${date}, ${value} ${label}`);
+  el('trend-plot').querySelector('.selected')?.classList.remove('selected');
+  el('trend-plot').querySelector(`[data-day="${index}"]`)?.classList.add('selected');
+}
+
+function renderTrend() {
+  const plot = el('trend-plot');
+  const dates = dailyActivity.length;
+  for (const button of seriesButtons) button.setAttribute('aria-pressed', button.dataset.series === series);
+  plot.replaceChildren();
+  trendSlider.hidden = dates < 2;
+  el('trend-empty').hidden = dailyActivity.some(row => row[series] > 0);
+  if (!dates) return;
+  const width = 600;
+  const height = 116;
+  const baseline = height - 2;
+  const spacing = width / dates;
+  const barWidth = Math.min(spacing * .68, 40);
+  const maximum = Math.max(1, ...dailyActivity.map(row => row[series]));
+  const svg = svgElement('svg', { viewBox: `0 0 ${width} ${height}`, preserveAspectRatio: 'none' });
+  for (const y of [12, 46, 80, baseline]) {
+    svg.append(svgElement('line', { x1: 0, x2: width, y1: y, y2: y }));
+  }
+  dailyActivity.forEach((row, index) => {
+    const x = spacing * index;
+    const barHeight = row[series] ? Math.max(5, (baseline - 12) * row[series] / maximum) : 2;
+    const group = svgElement('g', { 'data-day': index });
+    group.append(
+      svgElement('rect', { class: 'chart-bar', x: x + (spacing - barWidth) / 2, y: baseline - barHeight,
+        width: barWidth, height: barHeight, rx: 3 }),
+      svgElement('rect', { class: 'chart-target', x, y: 0, width: spacing, height }),
+    );
+    group.addEventListener('pointerenter', () => selectChartDay(index));
+    group.addEventListener('click', () => selectChartDay(index));
+    svg.append(group);
+  });
+  plot.append(svg);
+  trendSlider.max = dates - 1;
+  el('trend-first').textContent = chartDay.format(new Date(dailyActivity[0].date));
+  el('trend-last').textContent = chartDay.format(new Date(dailyActivity[dates - 1].date));
+  el('trend-range').textContent = `Latest ${dates} calendar days in the selected range`;
+  selectChartDay(dates - 1);
+}
+
+function renderActivity() {
+  const activeRows = checksByGroup.filter(item => !surface || item.surface === surface);
+  for (const button of surfaceButtons) button.setAttribute('aria-pressed', button.dataset.surface === surface);
+  el('clear-surface').hidden = !surface;
+  el('activity-filter').textContent = surface ? surfaces[surface] : 'All sources';
+  el('activity').replaceChildren(...activeRows.map(item => {
+    const row = document.createElement('tr');
+    row.append(text(surfaces[item.surface]), text(sources[item.input_kind]), text(outcomes[item.outcome]), text(number.format(item.checks)));
+    return row;
+  }));
+  el('activity-empty').hidden = activeRows.length !== 0;
+}
+
 function renderOverview(data) {
-  const { summary, activity, accounts } = data;
+  const { summary, activity, accounts, daily_activity = [] } = data;
+  dailyActivity = daily_activity;
+  checksByGroup = activity;
   el('total-accounts').textContent = number.format(summary.accounts);
   el('active-accounts').textContent = number.format(summary.signed_in_accounts);
   el('sign-ins').textContent = number.format(summary.sign_ins);
   el('all-sign-ins').textContent = `${number.format(summary.all_sign_ins)} recorded total`;
-  el('checks').textContent = number.format(activity.reduce((total, item) => total + item.checks, 0));
+  const totalChecks = activity.reduce((total, item) => total + item.checks, 0);
+  el('checks').textContent = number.format(totalChecks);
+  for (const channel of Object.keys(surfaces)) {
+    const total = activity.filter(item => item.surface === channel).reduce((sum, item) => sum + item.checks, 0);
+    el(`${channel}-total`).textContent = number.format(total);
+    el(`${channel}-share`).value = totalChecks ? total / totalChecks : 0;
+  }
   const signInCoverage = summary.earliest_sign_in
     ? `Earliest recorded sign-in: ${day.format(new Date(summary.earliest_sign_in))}.`
-    : 'No sign-in history recorded. Enable database audit logging in Supabase to start collecting it.';
+    : 'No sign-in events have been recorded yet.';
   const tracking = summary.check_tracking_since ? ` Check tracking provisioned ${day.format(new Date(summary.check_tracking_since))}.` : '';
   el('history-note').textContent = signInCoverage + tracking;
   el('engagement').textContent = `${number.format(summary.checking_accounts)} signed-in users checked. ` +
     `${number.format(summary.returning_accounts)} checked on multiple days (UTC).`;
 
-  const surfaces = { web: 'Website', extension: 'Extension' };
-  const sources = { linkedin: 'LinkedIn', twitter: 'X', paste: 'Pasted text' };
-  const outcomes = { completed: 'Completed', partial: 'Partial', failed: 'Failed', timeout: 'Timed out', canceled: 'Canceled' };
-  el('activity').replaceChildren(...activity.map(item => {
-    const row = document.createElement('tr');
-    row.append(text(surfaces[item.surface]), text(sources[item.input_kind]), text(outcomes[item.outcome]), text(number.format(item.checks)));
-    return row;
-  }));
-  el('activity-empty').hidden = activity.length !== 0;
+  renderTrend();
+  renderActivity();
   renderAccounts(accounts);
 }
 
@@ -127,6 +220,7 @@ async function loadOverview() {
   const current = ++overviewRequest;
   const params = new URLSearchParams({ period: el('period').value, page: String(accountPage) });
   status('Loading dashboard…');
+  refresh.disabled = true;
   try {
     const result = await post(`/admin/data?${params}`, { search: el('search').value.trim() });
     if (current !== overviewRequest) return;
@@ -136,12 +230,14 @@ async function loadOverview() {
       Math.max(0, result.session_seconds) * 1000);
     signin.hidden = true;
     dashboard.hidden = false;
-    signOut.hidden = false;
+    el('top-actions').hidden = false;
     status();
   } catch (error) {
     if (current !== overviewRequest) return;
     if (error.status === 401) { locked(); status(); }
     else status(error.message, true);
+  } finally {
+    if (current === overviewRequest) refresh.disabled = false;
   }
 }
 
@@ -177,23 +273,45 @@ async function loadTimeline() {
 
 el('signin-form').addEventListener('submit', async event => {
   event.preventDefault();
-  const button = event.currentTarget.querySelector('button');
+  const button = event.currentTarget.querySelector('button[type="submit"]');
   const password = el('password');
   button.disabled = true;
   status('Signing in…');
   try {
     await post('/admin/session', { password: password.value });
     signin.hidden = true;
-    signOut.hidden = false;
+    el('top-actions').hidden = false;
     await loadOverview();
   } catch (error) {
     status(error.message, true);
     password.focus();
   } finally {
     password.value = '';
+    password.type = 'password';
+    el('show-password').setAttribute('aria-pressed', 'false');
+    el('show-password').textContent = 'Show password';
     button.disabled = false;
   }
 });
+
+el('show-password').addEventListener('click', event => {
+  const input = el('password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  event.currentTarget.setAttribute('aria-pressed', show);
+  event.currentTarget.textContent = show ? 'Hide password' : 'Show password';
+});
+refresh.addEventListener('click', () => void loadOverview());
+trendSlider.addEventListener('input', () => selectChartDay(Number(trendSlider.value)));
+for (const button of seriesButtons) button.addEventListener('click', () => {
+  series = button.dataset.series;
+  renderTrend();
+});
+for (const button of surfaceButtons) button.addEventListener('click', () => {
+  surface = surface === button.dataset.surface ? '' : button.dataset.surface;
+  renderActivity();
+});
+el('clear-surface').addEventListener('click', () => { surface = ''; renderActivity(); });
 
 signOut.addEventListener('click', async () => {
   signOut.disabled = true;
