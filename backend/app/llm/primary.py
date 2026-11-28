@@ -27,7 +27,7 @@ class Primary:
             if time.monotonic() < self.cooldowns.get(model, 0):
                 raise GroqCoolingDown()
         logging.getLogger(__name__).info("LLM request provider=groq agent=%s model=%s", agent, model)
-        messages = model_messages(prompt + " Submit your answer using the provided response schema exactly once.", payload)
+        messages = model_messages(prompt + f" Call the provided {schema.__name__} response tool exactly once.", payload)
         options = {}
         if agent == "research" and model in {"openai/gpt-oss-20b", "openai/gpt-oss-120b"}:
             options["reasoning_effort"] = "low"

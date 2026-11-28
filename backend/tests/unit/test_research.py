@@ -89,6 +89,17 @@ def test_first_search_uses_original_words_even_when_planner_adds_search_terms():
     tavily.search.assert_not_called()
 
 
+def test_instructor_response_metadata_does_not_discard_valid_search_plan():
+    cache, tavily, fallback = Mock(), Mock(), Mock(return_value=[ITEM])
+    cache.lookup.return_value = None
+    plan = SearchPlan(query="Venus second planet")
+    object.__setattr__(plan, "_raw_response", object())
+    result = research(Mock(return_value=plan), cache, tavily, fallback, "Venus is the second planet.",
+                      0, "", [], SCOPE, "Venus is the second planet.")
+    assert result.evidence == [ITEM]
+    fallback.assert_called_once_with("Venus second planet", "Venus is the second planet")
+
+
 def test_caps_survive_reopening(tmp_path):
     path = tmp_path / "usage.sqlite3"
     first = Tavily(path, "test", lifetime_tokens=9000)

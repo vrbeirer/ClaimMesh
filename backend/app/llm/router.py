@@ -16,6 +16,19 @@ OPENROUTER_MODEL = "inclusionai/ling-3.2-flash:free"
 NVIDIA_MODEL = "nvidia/nemotron-3.5-bolt-e4b"
 
 
+def redact_instructor_errors(record):
+    if record.levelno >= logging.WARNING:
+        # Provider errors can include generated text or the original request.
+        record.msg = "Structured model response attempt failed"
+        record.args = ()
+        record.exc_info = None
+        record.exc_text = None
+    return True
+
+
+logging.getLogger("instructor.v2.retry").addFilter(redact_instructor_errors)
+
+
 class Router:
     def __init__(self):
         self.primary = Primary()

@@ -53,7 +53,10 @@ def research(generate, cache, tavily, ddgs_search, claim, retry, feedback, previ
                         {"claim": claim, "feedback": feedback, "attempt": retry,
                          "existing": [item.model_dump(mode="json") for item in previous]}, SearchPlan)
         try:
-            plan = SearchPlan.model_validate(plan)
+            # Instructor attaches the provider envelope to its validated model.
+            # Revalidate only its declared fields, and still reject extras on raw input.
+            fields = plan.model_dump() if isinstance(plan, SearchPlan) else plan
+            plan = SearchPlan.model_validate(fields)
         except ValidationError:
             logger.info("tool=public_search authorization=denied approval=not_applicable outcome=invalid_arguments")
             return Research(evidence=[])

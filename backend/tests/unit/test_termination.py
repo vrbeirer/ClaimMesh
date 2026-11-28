@@ -49,6 +49,27 @@ def test_no_claims_skips_downstream_nodes():
     assert graph.invoke({"raw_text": "I like Tuesdays."})["final_output"] == []
 
 
+def test_approved_verdict_with_evidence_on_last_attempt_is_retained():
+    claim = "Venus orbits the Sun."
+    evidence = Evidence(title="Reference", url="https://example.org/venus", snippet=claim)
+    attempts = []
+
+    def search(_claim, retry, _feedback, _previous, _scope, _post):
+        attempts.append(retry)
+        return Research(evidence=[evidence] if retry == 2 else [])
+
+    def verify(_claim, found, _feedback):
+        return Verdict(verdict="verified" if found.evidence else "unverified", confidence=.9,
+                       reasoning="Evidence resolves the claim.", sources=found.evidence)
+
+    graph = build_graph(lambda _: Extraction(claims=[claim]), search, verify,
+                        lambda _claim, found, _verdict: Critique(approved=bool(found.evidence), feedback=""))
+    result = graph.invoke({"raw_text": claim})["final_output"]
+    assert attempts == [0, 1, 2]
+    assert result[0]["verdict"] == "verified"
+    assert result[0]["retries_used"] == 2
+
+
 def test_retry_keeps_prior_evidence_only_for_current_claim():
     evidence = Evidence(title="Reference", url="https://example.org", snippet="An observation")
     seen = []

@@ -50,7 +50,7 @@ def build_graph(extract, research, verify, critique):
 
     def finalize(state):
         entry = state["verdict"].model_dump(mode="json", exclude={"reasoning"})
-        if state["retry_count"] >= MAX_RETRIES:
+        if state["retry_count"] >= MAX_RETRIES and (not state["critique"].approved or not entry["sources"]):
             entry.update(verdict="unverified", confidence=0.0)
         entry.update(claim=state["current_claim"], retries_used=state["retry_count"])
         return {"final_output": [*state["final_output"], entry]}
