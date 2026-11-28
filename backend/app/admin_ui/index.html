@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClaimMesh Admin</title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script src="/admin/assets/admin.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">ClaimMesh <span>Admin</span></div>
+      <button id="sign-out" class="secondary" type="button" hidden>Sign out</button>
+    </div>
+  </header>
+  <main>
+    <section id="signin" class="signin card" aria-labelledby="signin-heading" hidden>
+      <h1 id="signin-heading">Sign in to your dashboard</h1>
+      <p>Enter your private dashboard password.</p>
+      <form id="signin-form">
+        <label for="password">Dashboard password</label>
+        <input id="password" type="password" autocomplete="current-password" minlength="16" maxlength="256" required>
+        <button type="submit">Unlock dashboard</button>
+      </form>
+    </section>
+    <p id="status" class="status" role="status">Loading dashboard…</p>
+    <div id="dashboard" hidden>
+      <div class="heading">
+        <h1>Account activity</h1>
+        <div class="control"><label for="period">Date range</label>
+          <select id="period">
+            <option value="7">Last 7 days</option>
+            <option value="30" selected>Last 30 days</option>
+            <option value="90">Last 90 days</option>
+            <option value="all">All recorded history</option>
+          </select>
+        </div>
+      </div>
+      <dl class="metrics" aria-label="Account activity overview">
+        <div class="card"><dt>Total accounts</dt><dd id="total-accounts">—</dd></div>
+        <div class="card"><dt>Accounts signed in</dt><dd id="active-accounts">—</dd></div>
+        <div class="card"><dt>Successful sign-ins</dt><dd id="sign-ins">—</dd><dd class="caption" id="all-sign-ins"></dd></div>
+        <div class="card"><dt>Fact-check requests</dt><dd id="checks">—</dd></div>
+      </dl>
+      <p id="history-note" class="caption"></p>
+      <div class="columns">
+        <section class="card panel" aria-labelledby="accounts-heading">
+          <div class="section-heading">
+            <h2 id="accounts-heading">Users</h2>
+            <form id="search-form" class="search-form">
+              <label class="sr-only" for="search">Search by email</label>
+              <input id="search" type="search" placeholder="Search by email" maxlength="254">
+              <button class="secondary" type="submit">Search</button>
+            </form>
+          </div>
+          <div class="scroll-table">
+            <table>
+              <thead><tr><th scope="col">Email</th><th scope="col">Sign-ins</th><th scope="col">Last sign-in</th><th scope="col">Checks</th></tr></thead>
+              <tbody id="accounts"></tbody>
+            </table>
+          </div>
+          <p id="accounts-empty" hidden>No accounts match your search.</p>
+          <nav class="pagination" aria-label="User pages">
+            <button id="accounts-previous" class="secondary" type="button">Previous</button>
+            <span id="accounts-page"></span>
+            <button id="accounts-next" class="secondary" type="button">Next</button>
+          </nav>
+        </section>
+        <section class="card panel" aria-labelledby="activity-heading">
+          <h2 id="activity-heading">Fact-check usage</h2>
+          <p id="engagement" class="caption"></p>
+          <div class="scroll-table">
+            <table>
+              <thead><tr><th scope="col">Where</th><th scope="col">Input</th><th scope="col">Result</th><th scope="col">Checks</th></tr></thead>
+              <tbody id="activity"></tbody>
+            </table>
+          </div>
+          <p id="activity-empty" hidden>No fact-check activity recorded in this range.</p>
+        </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="timeline" aria-labelledby="timeline-heading">
+    <div class="section-heading">
+      <h2 id="timeline-heading">Sign-in history</h2>
+      <form method="dialog"><button class="secondary">Close</button></form>
+    </div>
+    <p id="timeline-account"></p>
+    <p id="timeline-details" class="caption">All recorded sign-ins. Times use your browser’s time zone.</p>
+    <p id="timeline-status" role="status"></p>
+    <div class="scroll-table">
+      <table>
+        <thead><tr><th scope="col">Date and time</th><th scope="col">Method</th></tr></thead>
+        <tbody id="timeline-rows"></tbody>
+      </table>
+    </div>
+    <nav class="pagination" aria-label="Sign-in history pages">
+      <button id="timeline-previous" class="secondary" type="button">Previous</button>
+      <span id="timeline-page"></span>
+      <button id="timeline-next" class="secondary" type="button">Next</button>
+    </nav>
+  </dialog>
+</body>
+</html>

@@ -25,6 +25,7 @@ from openai import APIError as OpenAIAPIError
 from pydantic import BaseModel, ConfigDict, Field, HttpUrl, field_validator
 from starlette.concurrency import run_in_threadpool
 
+from app.admin import configure_admin
 from app.beta_access import BetaAccess
 from app.graph.nodes.extractor import clean_post_text
 from app.llm.primary import GroqCoolingDown
@@ -87,15 +88,19 @@ def create_app(pipeline_factory=create_pipeline):
     beta = BetaAccess(root / os.getenv("CHROMA_PATH", ".chroma") / "beta-usage.sqlite3",
                       os.getenv("CLAIMMESH_SUPABASE_URL", ""), os.getenv("CLAIMMESH_SUPABASE_PUBLISHABLE_KEY", ""),
                       int(os.getenv("CLAIMMESH_BETA_CHECKS_PER_HOUR", "3")))
+    activity_tasks = set()
 
     @asynccontextmanager
     async def lifespan(app):
         beta.initialize()
         app.state.pipeline = pipeline_factory()
         yield
+        if activity_tasks:
+            await asyncio.gather(*activity_tasks, return_exceptions=True)
 
     app = FastAPI(lifespan=lifespan, max_body_size=MAX_REQUEST_BYTES,
                   docs_url=None, redoc_url=None, openapi_url=None)
+    dashboard_data = configure_admin(app, f"https://{PRODUCTION_RENDER_HOST}" if hosted else None)
     recent = OrderedDict()
     in_flight = {}
     check_budget = WorkBudget(concurrent=3, per_minute=12)
@@ -210,8 +215,29 @@ def create_app(pipeline_factory=create_pipeline):
             else:
                 in_flight[key] = (task, waiters - 1)
 
+    async def recorded_check(body, account):
+        outcome = "failed"
+        try:
+            result = await shared_check(body, account)
+            outcome = "partial" if result.notice else "completed"
+            return result
+        except HTTPException as exc:
+            outcome = "timeout" if exc.status_code == 504 else "failed"
+            raise
+        except asyncio.CancelledError:
+            outcome = "canceled"
+            raise
+        finally:
+            if dashboard_data is not None and len(activity_tasks) < 32:
+                task = asyncio.create_task(run_in_threadpool(
+                    dashboard_data.record_check, account, "extension" if account else "web",
+                    body.source if body.url else "paste", outcome,
+                ))
+                activity_tasks.add(task)
+                task.add_done_callback(activity_tasks.discard)
+
     async def stream_check(body: CheckRequest, account):
-        task = asyncio.create_task(shared_check(body, account))
+        task = asyncio.create_task(recorded_check(body, account))
         try:
             # JSON permits leading whitespace. Send it immediately so Chrome receives
             # response headers while the pipeline is still running.
@@ -234,7 +260,7 @@ def create_app(pipeline_factory=create_pipeline):
         if stream:
             return StreamingResponse(stream_check(body, account), media_type="application/json",
                                      headers={"Cache-Control": "no-store"})
-        return await shared_check(body, account)
+        return await recorded_check(body, account)
 
     @app.post("/api/check", response_model=CheckResponse, response_model_exclude_none=True, include_in_schema=False)
     @app.post("/check", response_model=CheckResponse, response_model_exclude_none=True)

@@ -24,5 +24,9 @@ services:
         sync: false
       - key: CLAIMMESH_SUPABASE_PUBLISHABLE_KEY
         sync: false
+      - key: CLAIMMESH_ADMIN_PASSWORD_HASH
+        sync: false
+      - key: CLAIMMESH_ADMIN_DATABASE_URL
+        sync: false
       - key: EXTENSION_ORIGIN
         value: chrome-extension://ojljdangibkkjfmdjkabjnhpngefhkjj

@@ -1,6 +1,13 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "npm run build -- --mode hosted",
+  "redirects": [
+    {
+      "source": "/admin",
+      "destination": "https://claimmesh-backend-rumu.onrender.com/admin",
+      "permanent": false
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
