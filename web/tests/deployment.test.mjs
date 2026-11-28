@@ -33,11 +33,10 @@ test('hosted builds fail closed with missing identity or preview configuration',
     /preview builds are disabled/)
 })
 
-test('production permits only its API origin and rejects accidental VITE_ secrets', async () => {
+test('production exposes only its API origin even when other public-prefixed variables exist', async () => {
   await assert.rejects(buildConfig(production), /requires the verified production API origin/)
-  await assert.rejects(buildConfig({ ...production, VITE_API_ORIGIN: productionApi, VITE_TAVILY_API_KEY: 'synthetic' }),
-    /Unexpected VITE_ variable/)
-  const { config } = await buildConfig({ ...production, VITE_API_ORIGIN: productionApi, GROQ_API_KEY: 'synthetic' })
+  const { config } = await buildConfig({ ...production, VITE_API_ORIGIN: productionApi,
+    GROQ_API_KEY: 'synthetic', VITE_TAVILY_API_KEY: 'synthetic', VITE_VERCEL_ENV: 'production' })
   assert.deepEqual(config.envPrefix, [])
   assert.deepEqual(config.define, { 'import.meta.env.VITE_API_ORIGIN': JSON.stringify(productionApi) })
 })

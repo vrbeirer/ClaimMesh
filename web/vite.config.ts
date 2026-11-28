@@ -14,10 +14,7 @@ export default defineConfig(({ command, mode }) => {
     throw new Error('Hosted preview builds are disabled pending isolated test resources and a verified deployment target.')
   }
 
-  const publicEnv = loadEnv(mode, process.cwd(), 'VITE_')
-  if (Object.keys(publicEnv).some(key => key !== 'VITE_API_ORIGIN')) {
-    throw new Error('Unexpected VITE_ variable. Only the public API origin may be exposed to the client.')
-  }
+  const publicEnv = loadEnv(mode, process.cwd(), 'VITE_API_ORIGIN')
   const apiOrigin = (publicEnv.VITE_API_ORIGIN ?? '').trim().replace(/\/+$/, '')
   if (command === 'build' && hosted && apiOrigin !== productionApi) {
     throw new Error('The hosted production build requires the verified production API origin.')
