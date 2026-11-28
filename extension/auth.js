@@ -222,7 +222,6 @@ element("verification").addEventListener("submit", event => {
   event.preventDefault();
   void task(async () => {
     const address = verifyAddress.value.trim();
-    await eligible(address);
     if (recovering) {
       if (!recoveryToken) {
         const data = await auth.request("verify", { body: { email: address, token: emailCode.value, type: "recovery" } });
@@ -248,6 +247,7 @@ element("verification").addEventListener("submit", event => {
       password.focus();
       return "Password updated. Sign in with your new password.";
     }
+    await eligible(address);
     const data = await auth.request("verify", { body: { email: address, token: emailCode.value, type: "email" } });
     await complete(data);
     emailCode.value = "";
@@ -258,12 +258,12 @@ element("resend").addEventListener("click", () => {
   if (!verifyAddress.reportValidity()) return;
   void task(async () => {
     const address = verifyAddress.value.trim();
-    await eligible(address);
     if (recovering) {
       await auth.request("recover", { body: { email: address } });
       emailCode.focus();
       return "If a reset code is available for this address, check your inbox and spam.";
     }
+    await eligible(address);
     await auth.request("resend", { body: { email: address, type: "signup" } });
     return "If this address still needs verification, check your inbox and spam for a new code.";
   }, "Sending a new code…");

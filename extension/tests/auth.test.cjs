@@ -56,7 +56,7 @@ function account(google, redirect = callback + "?code=example", options = {}) {
       },
       saveSession: async data => saved.push(data),
     },
-    fetch: async () => ({ ok: true }),
+    fetch: options.fetch ?? (async () => ({ ok: true })),
   });
   return { get, calls, saved, launches: () => launches };
 }
@@ -135,9 +135,11 @@ test("returning email user signs in with a password without an email request", a
 });
 
 test("password recovery requires an explicit send and a verified code before updating", async () => {
+  let eligibilityRequests = 0;
   const { get, calls, saved } = account(true, undefined, {
     lastEmail: "returning@example.com",
     request: path => path === "verify" ? { access_token: "synthetic-recovery-token" } : {},
+    fetch: async () => { eligibilityRequests++; throw new Error("ClaimMesh backend unavailable"); },
   });
   await pause();
   get("forgot-password").events.click();
@@ -157,6 +159,7 @@ test("password recovery requires an explicit send and a verified code before upd
   assert.equal(calls[4][0], "logout?scope=local");
   assert.equal(saved.length, 0);
   assert.equal(get("signed-out").hidden, false);
+  assert.equal(eligibilityRequests, 0);
 });
 
 test("failed mail delivery and expired codes do not claim success or update a password", async () => {
