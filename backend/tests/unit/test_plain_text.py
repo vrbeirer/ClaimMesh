@@ -79,3 +79,24 @@ def test_empty_research_avoids_model_calls_and_still_retries():
                        "sources": [], "retries_used": 2}]
     assert [call.args[1] for call in search.call_args_list] == [0, 1, 2]
     generate.assert_not_called()
+
+
+def test_uncited_verdict_retries_even_when_research_returned_evidence():
+    claim = "Canberra is the capital of Australia."
+    unrelated = Evidence(title="Reference", url="https://example.org/unrelated", snippet="Australia is a country.")
+    direct = Evidence(title="Capital city", url="https://example.org/capital", snippet=claim)
+    search = Mock(side_effect=[Research(evidence=[unrelated]), Research(evidence=[direct])])
+
+    def generate(agent, _prompt, payload, schema):
+        if agent == "verifier":
+            if len(payload["evidence"]) == 1:
+                return schema(verdict="unverified", confidence=0, reasoning="Unrelated.", sources=[])
+            return schema(verdict="verified", confidence=.95, reasoning="Direct evidence.", sources=[direct])
+        return schema(approved=True, feedback="")
+
+    graph = build_graph(lambda _: Extraction(claims=[claim]), search,
+                        partial(verify, generate), partial(critique, generate))
+    result = graph.invoke({"raw_text": claim})["final_output"][0]
+    assert result["verdict"] == "verified"
+    assert result["retries_used"] == 1
+    assert result["sources"][0]["url"] == str(direct.url)
