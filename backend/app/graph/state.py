@@ -5,6 +5,7 @@ from app.schemas.agents import Critique, Research, Verdict
 
 class GraphState(TypedDict, total=False):
     raw_text: str
+    account: str
     claims: list[str]
     current_claim: str
     research_results: Research

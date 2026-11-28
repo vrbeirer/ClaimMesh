@@ -1,3 +1,6 @@
+previews:
+  generation: 'off'
+
 services:
   - type: web
     name: claimmesh-backend

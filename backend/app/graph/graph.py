@@ -1,5 +1,8 @@
+from hashlib import sha256
+
 from langgraph.graph import END, START, StateGraph
 
+from app.graph.nodes.extractor import clean_post_text
 from app.graph.state import GraphState
 from app.schemas.agents import MAX_CLAIMS
 
@@ -19,7 +22,10 @@ def build_graph(extract, research, verify, critique):
 
     def research_node(state):
         prior = state["research_results"].evidence if state["retry_count"] else []
-        result = research(state["current_claim"], state["retry_count"], state["feedback"], prior)
+        post = clean_post_text(state["raw_text"])
+        account = state.get("account")
+        scope = f"account:{account}" if account else f"public:{sha256(post.encode()).hexdigest()}"
+        result = research(state["current_claim"], state["retry_count"], state["feedback"], prior, scope, post)
         if state["retry_count"]:
             by_url = {item.url: item for item in state["research_results"].evidence}
             by_url.update((item.url, item) for item in result.evidence)

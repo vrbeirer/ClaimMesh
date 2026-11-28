@@ -104,3 +104,4 @@ class BetaAccess:
         if not accepted:
             raise HTTPException(429, 'Your extension check limit is reached. Try again after the hour resets.',
                                 headers={'Retry-After': str(3600 - seconds)})
+        return account

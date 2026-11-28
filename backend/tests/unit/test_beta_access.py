@@ -116,3 +116,31 @@ def test_beta_route_returns_verdict_only_with_verified_account_and_quota(tmp_pat
         assert limited.status_code == 429
         assert 1 <= int(limited.headers['Retry-After']) <= 3600
     pipeline.stream.assert_called_once()
+
+
+def test_check_results_use_only_the_verified_server_account(tmp_path, monkeypatch, mock_accounts):
+    from app import main
+
+    monkeypatch.setenv('CLAIMMESH_SUPABASE_URL', AUTH_ORIGIN)
+    monkeypatch.setenv('CLAIMMESH_SUPABASE_PUBLISHABLE_KEY', PUBLIC_KEY)
+    monkeypatch.setenv('CHROMA_PATH', str(tmp_path))
+    pipeline = Mock()
+
+    def states(initial, *, stream_mode):
+        claim = {'claim': initial.get('account', 'public'), 'verdict': 'unverified',
+                 'confidence': 0, 'sources': [], 'retries_used': 0}
+        yield {'final_output': [claim]}
+
+    pipeline.stream.side_effect = states
+    payload = {'text': 'Shared synthetic submission.', 'source': 'linkedin'}
+    with TestClient(main.create_app(lambda: pipeline)) as client:
+        first = client.post('/beta/check', json=payload, headers={'Authorization': FIRST})
+        spoofed = client.post('/beta/check', json={**payload, 'account': mock_accounts[FIRST]['id']},
+                              headers={'Authorization': SECOND})
+        second = client.post('/beta/check', json=payload, headers={'Authorization': SECOND})
+        public = client.post('/check', json=payload)
+        assert spoofed.status_code == 422
+        assert first.json()['claims'][0]['claim'] == mock_accounts[FIRST]['id']
+        assert second.json()['claims'][0]['claim'] == mock_accounts[SECOND]['id']
+        assert public.json()['claims'][0]['claim'] == 'public'
+    assert pipeline.stream.call_count == 3

@@ -112,7 +112,7 @@ async def test_web_and_feed_join_the_same_check(monkeypatch):
     started, release = asyncio.Event(), asyncio.Event()
     calls = []
 
-    async def worker(run_check, body, stop, progress):
+    async def worker(run_check, body, stop, progress, account):
         calls.append(body)
         started.set()
         await release.wait()
@@ -137,16 +137,16 @@ async def test_web_and_feed_join_the_same_check(monkeypatch):
 
 
 def test_after_feed_timeout_web_resumes_only_unfinished_claims(monkeypatch):
-    monkeypatch.setattr(main, "CHECK_TIMEOUT", .25)
+    monkeypatch.setattr(main, "CHECK_TIMEOUT", 1)
     release = Event()
     post = "The first claim. The second claim."
     extraction = Mock(return_value=Extraction(claims=["First claim", "Second claim"]))
     searched = []
 
-    def search(claim, retry, feedback, previous):
+    def search(claim, retry, feedback, previous, scope, post):
         searched.append(claim)
         if searched == ["First claim", "Second claim"]:
-            release.wait(1)
+            release.wait(4)
         return Research(evidence=[])
 
     def verify(claim, evidence, feedback):

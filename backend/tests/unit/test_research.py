@@ -9,6 +9,7 @@ from app.search.tavily_client import Tavily
 
 
 ITEM = Evidence(title="Reference", url="https://example.org/reference", snippet="A short excerpt.")
+SCOPE = "account:test"
 
 
 @pytest.mark.parametrize("hit", [False, True])
@@ -18,9 +19,9 @@ def test_tavily_secondary_checks_cache_before_search(hit):
     tavily.search.return_value = [ITEM]
     tavily.admit_evidence.return_value = [ITEM]
     result = research(Mock(return_value=SearchPlan(query="question")), cache, tavily, fallback,
-                      "question", 0, "")
+                      "question", 0, "", [], SCOPE, "question")
     assert result.evidence == [ITEM]
-    cache.lookup.assert_called_once_with("question")
+    cache.lookup.assert_called_once_with(SCOPE, "question")
     assert tavily.search.call_count == int(not hit)
     tavily.admit_evidence.assert_called_once_with([ITEM], "question", 0, "cache" if hit else "search")
     fallback.assert_called_once_with("question", "question")
@@ -29,7 +30,7 @@ def test_tavily_secondary_checks_cache_before_search(hit):
 def test_warm_cache_precedes_query_generation():
     cache, tavily, generate = Mock(), Mock(), Mock()
     cache.lookup.return_value = ("duckduckgo", Research(evidence=[ITEM]))
-    assert research(generate, cache, tavily, Mock(), "claim", 0, "").evidence == [ITEM]
+    assert research(generate, cache, tavily, Mock(), "claim", 0, "", [], SCOPE, "claim").evidence == [ITEM]
     generate.assert_not_called()
     tavily.search.assert_not_called()
 
@@ -38,7 +39,7 @@ def test_feedback_can_reuse_existing_sources():
     cache, tavily, fallback = Mock(), Mock(), Mock()
     plan = SearchPlan(query="claim", reuse_existing=True)
     assert not research(Mock(return_value=plan), cache, tavily, fallback, "claim", 1,
-                        "Reconsider the cited source", [ITEM]).evidence
+                        "Reconsider the cited source", [ITEM], SCOPE, "claim").evidence
     tavily.search.assert_not_called()
     fallback.assert_not_called()
 
@@ -60,11 +61,11 @@ def test_ddgs_success_skips_tavily_even_with_legacy_cache():
     cache, tavily = Mock(), Mock()
     cache.lookup.return_value = ("tavily", Research(evidence=[ITEM]))
     result = research(Mock(return_value=SearchPlan(query="query")), cache, tavily,
-                      Mock(return_value=[ITEM]), "claim", 0, "")
+                      Mock(return_value=[ITEM]), "claim", 0, "", [], SCOPE, "claim query")
     assert result.evidence == [ITEM]
     tavily.search.assert_not_called()
     tavily.admit_evidence.assert_not_called()
-    cache.save.assert_called_once_with("claim", result, "ddgs")
+    cache.save.assert_called_once_with(SCOPE, "claim", result, "ddgs")
 
 
 def test_no_evidence_when_secondary_times_out():
@@ -72,7 +73,7 @@ def test_no_evidence_when_secondary_times_out():
     cache.lookup.return_value = None
     tavily.search.side_effect = requests.Timeout()
     result = research(Mock(return_value=SearchPlan(query="query")), cache, tavily,
-                      Mock(return_value=[]), "claim", 1, "find more evidence")
+                      Mock(return_value=[]), "claim", 1, "find more evidence", [], SCOPE, "claim query")
     assert result.evidence == []
     cache.save.assert_not_called()
 

@@ -23,7 +23,7 @@ def test_graph_forces_unverified_after_exactly_two_retries(approve_at_cap):
         assert text == " ".join(claims)
         return Extraction(claims=claims)
 
-    def research(claim, retry, feedback, previous):
+    def research(claim, retry, feedback, previous, scope, post):
         attempts.append((claim, retry, feedback))
         visits[claim] += 1
         assert visits[claim] <= 3
@@ -53,7 +53,7 @@ def test_retry_keeps_prior_evidence_only_for_current_claim():
     evidence = Evidence(title="Reference", url="https://example.org", snippet="An observation")
     seen = []
 
-    def research(claim, retry, feedback, previous):
+    def research(claim, retry, feedback, previous, scope, post):
         return Research(evidence=[evidence] if claim == "First" and retry == 0 else [])
 
     def verify(claim, result, feedback):

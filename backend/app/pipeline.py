@@ -17,7 +17,8 @@ from app.search.tavily_client import Tavily
 
 def create_pipeline():
     root = Path(__file__).resolve().parents[1]
-    load_dotenv(root / ".env")
+    if os.getenv("RENDER") is None and os.getenv("RENDER_EXTERNAL_HOSTNAME") is None:
+        load_dotenv(root / ".env")
     store = root / os.getenv("CHROMA_PATH", ".chroma")
     store.mkdir(exist_ok=True, parents=True)
     generate = Router().generate
