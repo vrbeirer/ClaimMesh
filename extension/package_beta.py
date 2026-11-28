@@ -40,7 +40,7 @@ def https_origin(value):
 def build(origin, auth_origin, auth_key):
     manifest = json.loads((EXTENSION / 'manifest.json').read_text(encoding='utf-8'))
     manifest['name'] = 'ClaimMesh Beta'
-    manifest['version'] = '0.1.7'
+    manifest['version'] = '0.1.8'
     manifest['key'] = BETA_PUBLIC_KEY
     manifest['permissions'] = ['storage', 'identity']
     manifest['host_permissions'] = [f'{host}/*' for host in dict.fromkeys((origin, auth_origin))] if origin else []

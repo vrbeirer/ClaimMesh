@@ -18,6 +18,8 @@ function account(google, redirect = callback + "?code=example", options = {}) {
     if (!elements.has(id)) {
       elements.set(id, {
         hidden: true, value: "", type: "password", events: {},
+        children: id === "code-slots" ? Array.from({ length: 10 }, () => ({ toggleAttribute() {} })) : [],
+        style: { setProperty() {} }, classList: { add() {}, remove() {}, toggle() {} },
         addEventListener(name, listener) { this.events[name] = listener; },
         toggleAttribute() {}, setAttribute() {}, removeAttribute() {}, focus() {}, reportValidity() { return true; },
       });
@@ -144,11 +146,21 @@ test("password recovery requires an explicit send and a verified code before upd
   await pause();
   get("forgot-password").events.click();
   assert.deepEqual(calls.map(([path]) => path), ["settings"]);
+  assert.equal(get("code-field").hidden, true);
+  assert.equal(get("reset-password-field").hidden, true);
   get("resend").events.click();
   await pause();
   assert.equal(calls[1][0], "recover");
   assert.match(get("auth-status").textContent, /^If a reset code is available/);
-  get("email-code").value = "123456";
+  assert.equal(get("code-field").hidden, false);
+  assert.equal(get("reset-password-field").hidden, false);
+  let prevented = false;
+  get("email-code").events.paste({
+    clipboardData: { getData: () => "123-456" },
+    preventDefault: () => { prevented = true; },
+  });
+  assert.equal(prevented, true);
+  assert.equal(get("code-slots").children.slice(0, 6).map(slot => slot.textContent).join(""), "123456");
   get("reset-password").value = "new-test-password";
   get("verification").events.submit({ preventDefault() {} });
   await pause();
@@ -174,6 +186,7 @@ test("failed mail delivery and expired codes do not claim success or update a pa
   get("resend").events.click();
   await pause();
   assert.match(get("auth-status").textContent, /can’t send account email/);
+  get("have-reset-code").events.click();
   get("verification").events.submit({ preventDefault() {} });
   await pause();
   assert.match(get("auth-status").textContent, /invalid or expired/);

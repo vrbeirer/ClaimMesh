@@ -6,6 +6,8 @@ const name = element("name");
 const verifyAddress = element("verify-address");
 const emailCode = element("email-code");
 const resetPassword = element("reset-password");
+const codeEntry = element("code-entry");
+const codeSlots = [...element("code-slots").children];
 const auth = globalThis.claimMeshAuth;
 const origin = globalThis.claimMeshBetaOrigin;
 let creating = false;
@@ -22,9 +24,10 @@ function setStatus(message = "", isError = false) {
   status.textContent = message;
 }
 
-function setPasswordVisible(visible) {
-  password.type = visible ? "text" : "password";
-  element("toggle-password").textContent = visible ? "Hide" : "Show";
+function setPasswordVisible(visible, field = password, toggle = element("toggle-password")) {
+  field.type = visible ? "text" : "password";
+  toggle.textContent = visible ? "Hide" : "Show";
+  toggle.setAttribute("aria-pressed", String(visible));
 }
 
 function setMode(value) {
@@ -38,8 +41,8 @@ function setMode(value) {
   else password.removeAttribute("aria-describedby");
   setPasswordVisible(false);
   element("account-heading").textContent = value ? "Create an account" : "Sign in";
-  element("account-intro").textContent = value ? "Create an account to check posts with ClaimMesh."
-    : "Use your account to check posts with ClaimMesh.";
+  element("account-intro").textContent = value ? "Set up your account to check posts from your feed."
+    : "Resume checking posts on LinkedIn and X.";
   element("submit-credentials").textContent = value ? "Create account" : "Sign in";
   element("switch-mode").textContent = value ? "Back to sign in" : "Create an account";
   element("forgot-password").hidden = value;
@@ -76,6 +79,7 @@ async function task(action, pending = "Working…") {
     password.value = "";
     resetPassword.value = "";
     setPasswordVisible(false);
+    setPasswordVisible(false, resetPassword, element("toggle-reset-password"));
     busy = false;
     buttons.forEach(button => { button.disabled = false; });
     element("resend").disabled = Boolean(recoveryToken);
@@ -102,24 +106,60 @@ async function complete(data) {
   element("success-heading").focus();
 }
 
+function renderCode() {
+  const digits = emailCode.value.replace(/[^0-9]/g, "").slice(0, emailCode.maxLength || 10);
+  if (emailCode.value !== digits) emailCode.value = digits;
+  const visible = Math.max(6, digits.length);
+  codeEntry.style.setProperty("--slots", String(visible));
+  const current = Math.min(emailCode.selectionStart ?? digits.length, visible - 1);
+  codeSlots.forEach((slot, index) => {
+    slot.hidden = index >= visible;
+    slot.textContent = digits[index] ?? "";
+    slot.toggleAttribute("data-current", index === current);
+  });
+}
+
+function showRecoveryFields(enterCode) {
+  element("verify-email").toggleAttribute("data-request-code", !enterCode);
+  element("code-field").hidden = !enterCode;
+  emailCode.disabled = !enterCode;
+  element("reset-password-field").hidden = !enterCode;
+  resetPassword.disabled = !enterCode;
+  resetPassword.required = enterCode;
+  element("submit-verification").hidden = !enterCode;
+  element("have-reset-code").hidden = enterCode;
+  const request = element("resend");
+  request.classList.toggle("primary", !enterCode);
+  request.classList.toggle("text-action", enterCode);
+  request.textContent = enterCode ? "Send another code" : "Send reset code";
+  element("verify-intro").textContent = enterCode
+    ? "Enter the code from your email and choose a new password."
+    : "Enter your account email to request a password reset code.";
+}
+
 function verify(address, recovery = false) {
   recovering = recovery;
   recoveryToken = undefined;
   verifyAddress.value = address;
   verifyAddress.readOnly = false;
   emailCode.value = "";
+  renderCode();
+  element("verify-email").toggleAttribute("data-request-code", false);
   emailCode.disabled = false;
   element("code-field").hidden = false;
   resetPassword.disabled = !recovery;
   resetPassword.required = recovery;
   element("reset-password-field").hidden = !recovery;
   element("verify-heading").textContent = recovery ? "Reset password" : "Check your email";
-  element("verify-intro").textContent = recovery
-    ? "Request a reset code, then enter it below with your new password."
-    : "New accounts use a verification code. If you’ve already verified this email, go back to sign in with your password.";
+  element("verify-intro").textContent = "Enter the code from your verification email. Already verified? Go back to sign in.";
   element("code-label").textContent = recovery ? "Reset code" : "Verification code";
   element("submit-verification").textContent = recovery ? "Set new password" : "Verify and sign in";
-  element("resend").textContent = recovery ? "Send reset code" : "Resend code";
+  element("submit-verification").hidden = false;
+  element("have-reset-code").hidden = true;
+  element("resend").classList.remove("primary");
+  element("resend").classList.add("text-action");
+  element("resend").textContent = "Resend code";
+  if (recovery) showRecoveryFields(false);
   show("verify-email");
   (recovery && address ? element("resend") : address ? emailCode : verifyAddress).focus();
 }
@@ -159,6 +199,19 @@ async function withGoogle() {
 
 element("google").addEventListener("click", () => void task(withGoogle, "Waiting for Google…"));
 element("toggle-password").addEventListener("click", () => setPasswordVisible(password.type === "password"));
+element("toggle-reset-password").addEventListener("click", () => {
+  setPasswordVisible(resetPassword.type === "password", resetPassword, element("toggle-reset-password"));
+});
+for (const event of ["input", "focus", "click", "keyup", "select"]) emailCode.addEventListener(event, renderCode);
+emailCode.addEventListener("paste", event => {
+  const pasted = event.clipboardData?.getData("text");
+  if (!pasted || !/^[\d\s-]+$/.test(pasted)) return;
+  const digits = pasted.replace(/\D/g, "");
+  if (digits.length < 6 || digits.length > 10) return;
+  event.preventDefault();
+  emailCode.value = digits;
+  renderCode();
+});
 element("switch-mode").addEventListener("click", () => {
   setMode(!creating);
   setStatus();
@@ -166,6 +219,11 @@ element("switch-mode").addEventListener("click", () => {
 });
 element("show-verification").addEventListener("click", () => { verify(email.value.trim()); setStatus(); });
 element("forgot-password").addEventListener("click", () => { verify(email.value.trim(), true); setStatus(); });
+element("have-reset-code").addEventListener("click", () => {
+  showRecoveryFields(true);
+  setStatus();
+  (verifyAddress.value ? emailCode : verifyAddress).focus();
+});
 element("return-to-sign-in").addEventListener("click", () => {
   recoveryToken = undefined;
   emailCode.value = "";
@@ -220,6 +278,10 @@ element("credentials").addEventListener("submit", event => {
 
 element("verification").addEventListener("submit", event => {
   event.preventDefault();
+  if (recovering && emailCode.disabled && !recoveryToken) {
+    sendCode();
+    return;
+  }
   void task(async () => {
     const address = verifyAddress.value.trim();
     if (recovering) {
@@ -254,20 +316,27 @@ element("verification").addEventListener("submit", event => {
   }, "Checking your code…");
 });
 
-element("resend").addEventListener("click", () => {
+function sendCode() {
   if (!verifyAddress.reportValidity()) return;
   void task(async () => {
     const address = verifyAddress.value.trim();
     if (recovering) {
       await auth.request("recover", { body: { email: address } });
+      emailCode.value = "";
+      renderCode();
+      showRecoveryFields(true);
       emailCode.focus();
       return "If a reset code is available for this address, check your inbox and spam.";
     }
     await eligible(address);
     await auth.request("resend", { body: { email: address, type: "signup" } });
+    emailCode.value = "";
+    renderCode();
+    emailCode.focus();
     return "If this address still needs verification, check your inbox and spam for a new code.";
   }, "Sending a new code…");
-});
+}
+element("resend").addEventListener("click", sendCode);
 
 element("sign-out").addEventListener("click", () => void task(async () => {
   await auth.signOut();

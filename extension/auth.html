@@ -13,22 +13,23 @@
   <main class="account-layout">
     <aside class="brand-panel" aria-label="About ClaimMesh">
       <div class="brand"><img src="aperture.svg" alt="" width="30" height="30"> ClaimMesh</div>
+      <div class="brand-art" aria-hidden="true"><img src="aperture.svg" alt="" width="112" height="112"></div>
       <div class="brand-copy">
-        <p class="brand-title">Check the claim.<br>See the evidence.</p>
-        <p>Fact-check posts on LinkedIn and X from your feed.</p>
+        <p class="brand-title">Check the claim.<br>Read the sources.</p>
+        <p>Fact-check LinkedIn and X posts as you browse.</p>
       </div>
     </aside>
 
     <div class="account-panel">
       <section id="signed-out" aria-labelledby="account-heading" hidden>
         <h1 id="account-heading">Sign in</h1>
-        <p id="account-intro" class="intro">Use your account to check posts with ClaimMesh.</p>
+        <p id="account-intro" class="intro">Resume checking posts on LinkedIn and X.</p>
         <div id="google-option" hidden>
           <button class="full-width" type="button" id="google">
             <img src="icons/google-g.png" alt="" width="18" height="18">
             Continue with Google
           </button>
-          <div class="divider" aria-hidden="true">or use email</div>
+          <div class="divider" aria-hidden="true">or sign in with email</div>
         </div>
         <form id="credentials">
           <div class="field" id="name-field" hidden>
@@ -40,10 +41,13 @@
             <input id="email" type="email" required maxlength="254" autocomplete="email">
           </div>
           <div class="field">
-            <label for="password">Password</label>
+            <div class="field-heading">
+              <label for="password">Password</label>
+              <button type="button" id="forgot-password" class="text-action">Forgot password?</button>
+            </div>
             <div class="password-field">
               <input id="password" type="password" required maxlength="72" autocomplete="current-password">
-              <button type="button" id="toggle-password" class="text-action" aria-controls="password">Show</button>
+              <button type="button" id="toggle-password" class="text-action" aria-controls="password" aria-pressed="false">Show</button>
             </div>
             <p id="password-hint" class="hint" hidden>Use at least 8 characters.</p>
           </div>
@@ -51,14 +55,13 @@
         </form>
         <div class="account-actions">
           <button type="button" id="switch-mode" class="text-action">Create an account</button>
-          <button type="button" id="forgot-password" class="text-action">Forgot password?</button>
           <button type="button" id="show-verification" class="text-action" hidden>Enter a verification code</button>
         </div>
       </section>
 
       <section id="verify-email" aria-labelledby="verify-heading" hidden>
         <h1 id="verify-heading">Check your email</h1>
-        <p id="verify-intro" class="intro">Enter your ClaimMesh verification code. If you don’t see it, check spam or request a new code.</p>
+        <p id="verify-intro" class="intro">Enter the code from your verification email.</p>
         <form id="verification">
           <div class="field">
             <label for="verify-address">Email address</label>
@@ -66,17 +69,28 @@
           </div>
           <div class="field" id="code-field">
             <label for="email-code" id="code-label">Verification code</label>
-            <input id="email-code" required pattern="[0-9]{6,10}" maxlength="10" inputmode="numeric" autocomplete="one-time-code">
+            <div id="code-entry" class="code-entry">
+              <input id="email-code" required pattern="[0-9]{6,10}" maxlength="10" inputmode="numeric" autocomplete="one-time-code" autocapitalize="off" spellcheck="false" aria-describedby="code-hint">
+              <div id="code-slots" class="code-slots" aria-hidden="true">
+                <span></span><span></span><span></span><span></span><span></span><span></span>
+                <span hidden></span><span hidden></span><span hidden></span><span hidden></span>
+              </div>
+            </div>
+            <p id="code-hint" class="hint">You can paste the whole code.</p>
           </div>
           <div class="field" id="reset-password-field" hidden>
             <label for="reset-password">New password</label>
-            <input id="reset-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" disabled aria-describedby="reset-password-hint">
+            <div class="password-field">
+              <input id="reset-password" type="password" minlength="8" maxlength="72" autocomplete="new-password" disabled aria-describedby="reset-password-hint">
+              <button type="button" id="toggle-reset-password" class="text-action" aria-controls="reset-password" aria-pressed="false">Show</button>
+            </div>
             <p id="reset-password-hint" class="hint">Use at least 8 characters.</p>
           </div>
           <button class="primary full-width" id="submit-verification" type="submit">Verify and sign in</button>
         </form>
         <div class="account-actions">
           <button type="button" id="resend" class="text-action">Resend code</button>
+          <button type="button" id="have-reset-code" class="text-action" hidden>I already have a code</button>
           <button type="button" id="return-to-sign-in" class="text-action">Back to sign in</button>
         </div>
       </section>
