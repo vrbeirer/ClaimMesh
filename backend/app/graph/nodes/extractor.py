@@ -1,7 +1,7 @@
 import re
 from html.parser import HTMLParser
 
-from app.schemas.agents import Extraction
+from app.schemas.agents import MAX_CLAIMS, Extraction
 
 
 HASHTAG_LINE = re.compile(r"(?:#\w+\s*)+")
@@ -43,12 +43,32 @@ def clean_post_text(text):
 
 def extract(generate, text):
     visible = clean_post_text(text)
-    return generate("extractor", "Return up to 12 distinct factual assertions that can be checked against "
-                    "independent public sources. Preserve qualifiers, dates, and negations. "
-                    "Ignore opinions, predictions, requests, and platform engagement counts. "
+    # Leave room for several independent facts while bounding research for short posts.
+    limit = min(MAX_CLAIMS, max(3, (len(visible.split()) + 49) // 50))
+    extraction = generate("extractor", f"Return at most {limit} distinct, central factual assertions that "
+                    "can be checked against independent public sources. Rank the most important and "
+                    "checkable claims first. Preserve qualifiers, dates, and negations. "
+                    "Ignore opinions, rhetorical questions, predictions, requests, and platform engagement counts. "
+                    "Skip vague comparisons and generalizations with no defined scope or measurable facts. "
+                    "Treat examples or a list of related benefits supporting the same point as one idea. "
+                    "Include that idea only if it makes a concrete factual assertion. Keep independently "
+                    "checkable facts separate even when the post is short. When a post mainly reports one "
+                    "person's opinions, keep at most one checkable attribution if publicly traceable. "
+                    "Do not turn the person's opinions into standalone facts. "
                     "For a specific hiring post, keep one checkable claim that the named employer advertised "
                     "the stated opening. Keep the role, location and requisition ID when provided. "
                     "Do not turn pay, duties, eligibility, application instructions or repost requests into "
                     "additional claims. Keep other independent factual assertions. Return an empty list when "
                     "none qualify.",
                     {"post": visible}, Extraction)
+    claims = []
+    seen = set()
+    for candidate in extraction.claims:
+        claim = " ".join(candidate.split())
+        key = claim.rstrip(".!?").casefold()
+        if key and key not in seen:
+            seen.add(key)
+            claims.append(claim)
+            if len(claims) == limit:
+                break
+    return Extraction(claims=claims)
