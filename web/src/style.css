@@ -297,8 +297,12 @@ textarea[data-slot=textarea] { resize: vertical; }
   outline: 2px solid var(--ink);
   outline-offset: 4px;
 }
-.footer { border-top: 1px solid var(--rule); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
-  gap: 0 18px; padding-block: 12px; min-height: 69px; color: var(--charcoal); font-size: 14px; }
+.footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap;
+  gap: 0 18px; padding-bottom: 12px; min-height: 69px; color: var(--charcoal); font-size: 14px; }
+.footer-aperture { flex: 0 0 100%; display: grid; justify-items: center; padding-bottom: 12px;
+  margin-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.footer-aperture canvas { width: min(288px, 100%); height: auto; image-rendering: pixelated; }
+:root.dark .footer-aperture canvas { filter: invert(1); }
 .footer-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
 .footer a.footer-icon { width: 44px; justify-content: center; border-radius: 8px; }
 .footer a.footer-icon:hover { background: var(--card-surface); color: var(--ink); }

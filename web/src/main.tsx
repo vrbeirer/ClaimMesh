@@ -16,6 +16,7 @@ import { AnimatedThemeToggler } from './components/ui/animated-theme-toggler'
 import { VerdictLoading } from './components/verdict-loading'
 import { DemoVideo } from './components/demo-video'
 import { CaseFolder } from './components/case-folder'
+import { FooterAperture } from './components/footer-aperture'
 import './style.css'
 
 type Platform = 'linkedin' | 'twitter'
@@ -263,6 +264,7 @@ function App() {
       </section>
     </main>
     <footer className="shell footer">
+      <FooterAperture />
       <p>Designed and developed by Pranav © 2026. All rights reserved.</p>
       <div className="footer-links">
         <a className="footer-icon" href="https://www.linkedin.com/in/patil04" aria-label="Pranav on LinkedIn">
