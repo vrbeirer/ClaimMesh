@@ -30,6 +30,19 @@ type Claim = {
 
 const labels = { verified: 'Verified', false: 'False', unverified: 'Unverified' }
 const apiOrigin = (import.meta.env.VITE_API_ORIGIN ?? '').trim().replace(/\/+$/, '')
+const postHosts = new Set(['linkedin.com', 'www.linkedin.com', 'lnkd.in',
+  'x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'])
+
+function pastedPostLink(value: string) {
+  if (/\s/.test(value)) return null
+  try {
+    const url = new URL(value)
+    return url.protocol === 'https:' && postHosts.has(url.hostname) ? url.href : null
+  } catch {
+    return null
+  }
+}
+
 const examples = [
   ['India’s Moon landing', 'I still remember watching the landing live. Chandrayaan-3 touched down near the Moon’s south pole on August 23, 2023, and made India the fourth country to soft-land on the Moon.'],
   ['EU laptop charging rules', 'Quick heads-up for anyone shopping for a laptop in Europe: the EU’s USB-C charging rules started applying to new laptops in December 2024, on the same date as phones.'],
@@ -120,7 +133,15 @@ function App() {
     setResult(null)
     try {
       let input: { text: string; source: Platform; url?: string } = { text: text.trim(), source }
-      if (mode === 'link') input = await post('resolve-post', { url: link.trim() })
+      const url = mode === 'link' ? link.trim() : pastedPostLink(input.text)
+      if (url) {
+        try {
+          input = await post('resolve-post', { url })
+        } catch {
+          setError("ClaimMesh couldn't read this link. Select Post text and paste the text of the post to check it.")
+          return
+        }
+      }
       if (!input.text) throw new Error('Paste some post text to check.')
       const response = await post<{ claims: Claim[]; notice?: string }>('check', input)
       setNotice(response.notice ?? '')
